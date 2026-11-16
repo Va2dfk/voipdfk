@@ -41,6 +41,6 @@ Fichier absent, réseau coupé ou JSON invalide : rien ne s'affiche.
 ## Limites
 
 - Android exige que chaque mise à jour soit **signée avec la même clé** que la version installée.
-  Les APK de test (debug) sont signés avec la clé de debug de ce PC : passer à une clé de
-  publication obligera les testeurs à désinstaller une fois la version de test.
+  Toujours signer avec la clé VOIPDFK : un APK signé avec une autre clé (par exemple `app-debug.apk`)
+  obligerait tous les membres à désinstaller puis réinstaller l'application.
 - Android impose toujours une confirmation « Mettre à jour » : pas d'installation silencieuse.

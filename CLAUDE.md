@@ -27,6 +27,7 @@ App Android SIP pour les radioamateurs du réseau VOIPDFK. Package `com.voipdfk.
 - Dossier `di/` du plan initial : non créé tant qu'il serait vide.
 
 ## Règles
+- APK du site (prov.va2dfk.com) : toujours la variante `release` signée avec la clé VOIPDFK (`voipdfk-upload.jks`, hors projet), jamais `app-debug.apk`. Procédure : `docs/MISE_A_JOUR.md`.
 - Jamais de mot de passe dans les logs, le code, Git ou un fichier non chiffré. `toString()` des objets d'identifiants masque le mot de passe.
 - Le mode démo doit toujours afficher le bandeau « SIMULATION ». Aucune fausse implémentation SIP présentée comme réelle.
 - Ne jamais toucher au serveur FreePBX/Asterisk ni au pare-feu.

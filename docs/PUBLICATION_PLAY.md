@@ -4,10 +4,11 @@
 - Type de build `play` (`./gradlew bundlePlay`) : identique à `release`, mais **sans auto-mise à jour**.
   La règle Google Play interdit à une app de se mettre à jour hors du Play Store :
   `UPDATE_URL` est vide et `src/play/AndroidManifest.xml` retire `REQUEST_INSTALL_PACKAGES`.
-- La version distribuée sur prov.va2dfk.com reste l'APK de `assembleDebug` (avec auto-mise à jour).
+- La version distribuée sur prov.va2dfk.com est l'APK **release** signé avec la clé VOIPDFK (avec auto-mise à jour) : voir `docs/MISE_A_JOUR.md`.
 - Fichier à téléverser : `app/build/outputs/bundle/play/app-play.aab`.
-- Une app installée depuis prov.va2dfk.com (clé de débogage) ne peut pas être mise à jour par la version Play
-  (clé différente) : il faut la désinstaller avant d'installer la version Play.
+- Une app installée depuis prov.va2dfk.com (clé VOIPDFK) ne peut pas être mise à jour par la version Play,
+  signée par Google avec sa propre clé d'application : il faut la désinstaller avant d'installer la version Play
+  (sauf si, à la création de l'app dans la Play Console, la clé VOIPDFK est fournie comme clé d'application).
 - `versionCode` doit augmenter à chaque envoi sur Play **et** sur le site (même numérotation).
 
 ## Clé d'importation (une seule fois)
