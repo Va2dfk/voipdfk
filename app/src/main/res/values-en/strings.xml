@@ -1,0 +1,161 @@
+<resources>
+    <!-- English. Keep the same keys as values/strings.xml (French, default). -->
+    <string name="slogan">VoIP for amateur radio operators</string>
+    <string name="logo_subtitle">HAM RADIO</string>
+    <string name="error_network">Network error</string>
+    <string name="simulation_banner">SIMULATION — no real calls</string>
+
+    <!-- Sign-in -->
+    <string name="login_extension">SIP extension</string>
+    <string name="login_password">SIP password</string>
+    <string name="login_remember">Remember my credentials</string>
+    <string name="login_auto">Sign in automatically</string>
+    <string name="login_button">Sign in</string>
+    <string name="login_show_password">Show password</string>
+    <string name="login_demo">Demo mode (simulated)</string>
+
+    <!-- SIP states -->
+    <string name="state_unregistered">Signed out</string>
+    <string name="state_registering">Connecting…</string>
+    <string name="state_registered">Connected</string>
+    <string name="state_auth_failed">Authentication failed: check your extension and password</string>
+    <string name="state_unreachable">Server unreachable</string>
+    <string name="state_not_configured">SIP server not configured in this build (contact the administrator)</string>
+    <string name="state_engine_unavailable">SIP engine (PJSIP) not included in this version: real calls unavailable</string>
+    <string name="state_error">Error: %1$s</string>
+
+    <!-- Navigation -->
+    <string name="tab_phone">Phone</string>
+    <string name="tab_blf">Contacts</string>
+    <string name="tab_directory">Directory</string>
+    <string name="tab_history">History</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Phone / call -->
+    <string name="dial_hint">Extension</string>
+    <string name="call">Call</string>
+    <string name="erase">Delete</string>
+    <string name="hangup">Hang up</string>
+    <string name="mute">Mute</string>
+    <string name="speaker">Speaker</string>
+    <string name="hold">Hold</string>
+    <string name="transfer">Transfer</string>
+    <string name="keypad">Keypad</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="answer">Answer</string>
+    <string name="decline">Decline</string>
+    <string name="incoming_call">Incoming call</string>
+    <string name="calling">Calling…</string>
+    <string name="on_hold">On hold</string>
+    <string name="transfer_to">Transfer to</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="simulate_incoming">Simulate an incoming call</string>
+
+    <!-- Directory -->
+    <string name="search">Search (name, callsign, extension)</string>
+    <string name="refresh">Refresh</string>
+    <string name="favorites_only">Favorites</string>
+    <string name="alias">Personal alias</string>
+    <string name="alias_hint">Leave empty to use the official name</string>
+    <string name="directory_empty">Directory is empty. Tap Refresh.</string>
+    <string name="directory_synced">%1$d contacts (source: %2$s)</string>
+    <string name="directory_failed">Sync failed: %1$s — cached directory kept</string>
+    <string name="directory_empty_result">empty directory</string>
+    <string name="blf_limit">Maximum 10 contacts</string>
+
+    <!-- Contacts board (BLF in the code) -->
+    <string name="blf_title">My contacts (%1$d/10)</string>
+    <string name="blf_empty">No contacts. Check up to 10 contacts in the Directory.</string>
+    <string name="blf_idle">Available</string>
+    <string name="blf_busy">Busy</string>
+    <string name="blf_ringing">Ringing</string>
+    <string name="blf_offline">Offline</string>
+    <string name="blf_unknown">Unknown</string>
+    <string name="conferences">Conferences</string>
+    <string name="conf_main">Main conference</string>
+    <string name="conf_secondary">Secondary conference</string>
+    <string name="conf_emergency">Emergency conference</string>
+
+    <!-- History -->
+    <string name="history_empty">No calls</string>
+    <string name="history_incoming">Incoming</string>
+    <string name="history_outgoing">Outgoing</string>
+    <string name="history_missed">Missed</string>
+    <string name="history_clear">Clear history</string>
+
+    <!-- Settings -->
+    <string name="settings_account">Account</string>
+    <string name="settings_extension">Connected extension</string>
+    <string name="settings_state">SIP status</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_blf">My contacts</string>
+    <string name="settings_blf_summary">%1$d/10 selected — change them in the Directory</string>
+    <string name="settings_directory">Directory sync</string>
+    <string name="settings_last_sync">Last sync: %1$s</string>
+    <string name="settings_never">never</string>
+    <string name="settings_logout">Sign out</string>
+    <string name="settings_forget">Delete saved credentials</string>
+    <string name="settings_forget_confirm">Delete the extension and password saved on this device?</string>
+    <string name="settings_advanced">Advanced SIP settings</string>
+    <string name="settings_domain">SIP server (empty = VOIPDFK default)</string>
+    <string name="settings_port">SIP port (0 = VOIPDFK default)</string>
+    <string name="settings_transport_warning">%1$s transport: signaling and voice are not encrypted. TLS/SRTP will be enabled if the server supports it.</string>
+    <string name="settings_demo_restart">Changing demo mode restarts the app.</string>
+    <string name="settings_voipdfk_domain">VOIPDFK domain</string>
+    <string name="settings_not_configured">(not configured)</string>
+    <string name="settings_port_transport">Port / transport</string>
+    <string name="settings_language">Language / Langue</string>
+    <string name="language_system">Phone</string>
+    <string name="none">—</string>
+
+    <!-- Background -->
+    <string name="channel_status">Connection status</string>
+    <string name="action_exit">Exit</string>
+    <string name="channel_calls">Incoming calls</string>
+    <string name="service_connected">Connected — extension %1$s</string>
+    <string name="service_reconnecting">Reconnecting…</string>
+    <string name="service_in_call">In a call with %1$s</string>
+    <string name="settings_battery">Running in the background</string>
+    <string name="settings_battery_ok">Allowed (battery optimization off)</string>
+    <string name="settings_battery_fix">Allow (turn off battery optimization)</string>
+    <string name="settings_fullscreen">Show incoming calls full screen</string>
+    <string name="settings_fullscreen_ok">Allowed</string>
+    <string name="settings_fullscreen_fix">Allow (otherwise calls only appear as a notification)</string>
+
+    <!-- Updates -->
+    <string name="update_title">Update available</string>
+    <string name="update_message">Version %1$s is available (you have %2$s).</string>
+    <string name="update_download">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading… %1$d %%</string>
+    <string name="update_downloading_unknown">Downloading…</string>
+    <string name="update_ready">Download complete. Android will ask you to confirm the installation.</string>
+    <string name="update_install">Install</string>
+    <string name="update_permission_hint">The first time, allow VoipDFK Phone to install updates, then come back and tap Install.</string>
+    <string name="update_failed">Failed: %1$s</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_corrupted">corrupted file (SHA-256 mismatch)</string>
+    <string name="cancel_download">Cancel</string>
+    <!-- Privacy policy: short summary of https://voipdfk.com/confidentialite-android.php -->
+    <string name="privacy_title">Privacy policy</string>
+    <string name="privacy_settings_summary">What the app does with your data</string>
+    <string name="privacy_back">Back</string>
+    <string name="privacy_updated">Summary of the November 16, 2026 policy. The full version on voipdfk.com prevails.</string>
+    <string name="privacy_open_full">View the full policy (in French)</string>
+    <string name="privacy_no_app">No app available to open this link.</string>
+    <string name="privacy_brief_title">In short</string>
+    <string name="privacy_brief">VoipDFK Phone uses only what it needs to connect you to the VOIPDFK network and place calls. No advertising, no audience measurement, no third-party services. The app does not read your contacts, location or files, and communicates only with VOIPDFK servers.</string>
+    <string name="privacy_sip_title">SIP credentials</string>
+    <string name="privacy_sip">• Used only to sign you in to the VOIPDFK server.\n• If you remember them, they are encrypted on the device (AES-256, key protected by Android) and excluded from backups.</string>
+    <string name="privacy_voice_title">Calls and voice</string>
+    <string name="privacy_voice">• The microphone is used only during a call. No call is recorded.\n• The history of the last 200 calls stays on the device.\n• A connected device (Android Auto, watch, headset) may show the other party\'s name and number.</string>
+    <string name="privacy_directory_title">Directory</string>
+    <string name="privacy_directory">• The VOIPDFK directory is downloaded from services.voipdfk.com and kept on the device.\n• Your favorites, aliases and watched contacts stay on the device.</string>
+    <string name="privacy_security_title">Security</string>
+    <string name="privacy_security">• Directory and updates over HTTPS; each update is verified (SHA-256).\n• The password is never sent in clear text.</string>
+    <string name="privacy_security_warning">Calls use SIP over UDP with unencrypted audio: voice should not be considered confidential.</string>
+    <string name="privacy_data_title">Retention and deletion</string>
+    <string name="privacy_data">• Clear the history or credentials in the app, or the app\'s data in Android.\n• VOIPDFK servers may keep technical logs (IP address, call metadata).\n• Access or deletion request: voipdfk@gmail.com, with your extension (never your password).</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- API 31+. Les identifiants chiffrés ne quittent jamais l'appareil. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="voipdfk_secure.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="voipdfk_secure.xml" />
+    </device-transfer>
+</data-extraction-rules>

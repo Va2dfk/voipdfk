@@ -1,0 +1,39 @@
+# Publication Google Play
+
+## Version Play
+- Type de build `play` (`./gradlew bundlePlay`) : identique à `release`, mais **sans auto-mise à jour**.
+  La règle Google Play interdit à une app de se mettre à jour hors du Play Store :
+  `UPDATE_URL` est vide et `src/play/AndroidManifest.xml` retire `REQUEST_INSTALL_PACKAGES`.
+- La version distribuée sur prov.va2dfk.com reste l'APK de `assembleDebug` (avec auto-mise à jour).
+- Fichier à téléverser : `app/build/outputs/bundle/play/app-play.aab`.
+- Une app installée depuis prov.va2dfk.com (clé de débogage) ne peut pas être mise à jour par la version Play
+  (clé différente) : il faut la désinstaller avant d'installer la version Play.
+- `versionCode` doit augmenter à chaque envoi sur Play **et** sur le site (même numérotation).
+
+## Clé d'importation (une seule fois)
+La clé et ses mots de passe restent **hors du projet**. Créer la clé (les mots de passe sont demandés au clavier) :
+
+```powershell
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\.android\voipdfk-upload.jks" -alias upload -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=VOIPDFK, C=CA"
+```
+
+Puis ajouter dans `%USERPROFILE%\.gradle\gradle.properties` (fichier personnel, hors projet) :
+
+```properties
+voipdfk.upload.storeFile=C:/Users/<utilisateur>/.android/voipdfk-upload.jks
+voipdfk.upload.storePassword=<mot de passe>
+voipdfk.upload.keyAlias=upload
+voipdfk.upload.keyPassword=<mot de passe>
+```
+
+Sauvegarder `voipdfk-upload.jks` et ses mots de passe en lieu sûr. Avec la signature d'application Google Play
+(par défaut), une clé d'importation perdue peut être remplacée via le support Google, mais cela prend du temps.
+
+Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-play.aab`.
+
+## Déclarations Play Console attendues
+- Service de premier plan `specialUse` et `microphone` (maintien de l'enregistrement SIP, appel en cours).
+- `USE_FULL_SCREEN_INTENT` (appels entrants : usage permis pour une app d'appels).
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (réception des appels VoIP en veille).
+- Politique de confidentialité : https://voipdfk.com/confidentialite-android.php
+- **Licence PJSIP (GPLv2)** : voir `docs/PJSIP.md`, décision à prendre avant toute distribution publique.

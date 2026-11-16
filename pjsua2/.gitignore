@@ -1,0 +1,5 @@
+/build
+# Générés par tools/build-pjsua2.sh (code GPLv2 de PJSIP, binaires volumineux)
+/src/main/java/
+/src/main/jniLibs/
+/PJSIP_VERSION

@@ -1,0 +1,163 @@
+<resources>
+    <!-- Langue par défaut : français. Anglais : values-en/strings.xml (garder les mêmes clés). -->
+    <string name="app_name" translatable="false">VoipDFK Phone</string>
+    <string name="slogan">La VoIP au service des radioamateurs</string>
+    <string name="logo_subtitle">RADIOAMATEURS</string>
+    <string name="error_network">Erreur réseau</string>
+    <string name="simulation_banner">SIMULATION — aucun appel réel</string>
+
+    <!-- Connexion -->
+    <string name="login_extension">Extension SIP</string>
+    <string name="login_password">Mot de passe SIP</string>
+    <string name="login_remember">Mémoriser mes identifiants</string>
+    <string name="login_auto">Connexion automatique</string>
+    <string name="login_button">Se connecter</string>
+    <string name="login_show_password">Afficher le mot de passe</string>
+    <string name="login_demo">Mode démonstration (simulé)</string>
+
+    <!-- États SIP -->
+    <string name="state_unregistered">Déconnecté</string>
+    <string name="state_registering">Connexion en cours…</string>
+    <string name="state_registered">Connecté</string>
+    <string name="state_auth_failed">Échec d\'authentification : vérifiez l\'extension et le mot de passe</string>
+    <string name="state_unreachable">Serveur inaccessible</string>
+    <string name="state_not_configured">Serveur SIP non configuré dans ce build (voir l\'administrateur)</string>
+    <string name="state_engine_unavailable">Moteur SIP (PJSIP) non intégré à cette version : appels réels indisponibles</string>
+    <string name="state_error">Erreur : %1$s</string>
+
+    <!-- Navigation -->
+    <string name="tab_phone">Téléphone</string>
+    <string name="tab_blf">Contacts</string>
+    <string name="tab_directory">Annuaire</string>
+    <string name="tab_history">Historique</string>
+    <string name="tab_settings">Paramètres</string>
+
+    <!-- Téléphone / appel -->
+    <string name="dial_hint">Extension</string>
+    <string name="call">Appeler</string>
+    <string name="erase">Effacer</string>
+    <string name="hangup">Raccrocher</string>
+    <string name="mute">Muet</string>
+    <string name="speaker">Haut-parleur</string>
+    <string name="hold">Attente</string>
+    <string name="transfer">Transfert</string>
+    <string name="keypad">Clavier</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="answer">Répondre</string>
+    <string name="decline">Refuser</string>
+    <string name="incoming_call">Appel entrant</string>
+    <string name="calling">Appel en cours…</string>
+    <string name="on_hold">En attente</string>
+    <string name="transfer_to">Transférer vers</string>
+    <string name="cancel">Annuler</string>
+    <string name="ok">OK</string>
+    <string name="simulate_incoming">Simuler un appel entrant</string>
+
+    <!-- Annuaire -->
+    <string name="search">Rechercher (nom, indicatif, extension)</string>
+    <string name="refresh">Actualiser</string>
+    <string name="favorites_only">Favoris</string>
+    <string name="alias">Alias personnel</string>
+    <string name="alias_hint">Laisser vide pour le nom officiel</string>
+    <string name="directory_empty">Annuaire vide. Touchez Actualiser.</string>
+    <string name="directory_synced">%1$d contacts (source : %2$s)</string>
+    <string name="directory_failed">Échec de synchronisation : %1$s — annuaire en cache conservé</string>
+    <string name="blf_limit">Maximum 10 contacts</string>
+
+    <!-- Tableau de contacts (BLF dans le code) -->
+    <string name="blf_title">Mes contacts (%1$d/10)</string>
+    <string name="blf_empty">Aucun contact. Cochez jusqu\'à 10 contacts dans l\'Annuaire.</string>
+    <string name="blf_idle">Disponible</string>
+    <string name="blf_busy">Occupé</string>
+    <string name="blf_ringing">Sonne</string>
+    <string name="blf_offline">Hors ligne</string>
+    <string name="blf_unknown">Inconnu</string>
+    <string name="conferences">Conférences</string>
+    <string name="conf_main">Conférence principale</string>
+    <string name="conf_secondary">Conférence secondaire</string>
+    <string name="conf_emergency">Conférence urgence</string>
+    <string name="directory_empty_result">annuaire vide</string>
+
+    <!-- Historique -->
+    <string name="history_empty">Aucun appel</string>
+    <string name="history_incoming">Entrant</string>
+    <string name="history_outgoing">Sortant</string>
+    <string name="history_missed">Manqué</string>
+    <string name="history_clear">Effacer l\'historique</string>
+
+    <!-- Paramètres -->
+    <string name="settings_account">Compte</string>
+    <string name="settings_extension">Extension connectée</string>
+    <string name="settings_state">État SIP</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_blf">Mes contacts</string>
+    <string name="settings_blf_summary">%1$d/10 sélectionnés — modifier depuis l\'Annuaire</string>
+    <string name="settings_directory">Synchronisation de l\'annuaire</string>
+    <string name="settings_last_sync">Dernière synchro : %1$s</string>
+    <string name="settings_never">jamais</string>
+    <string name="settings_logout">Déconnexion</string>
+    <string name="settings_forget">Supprimer les identifiants enregistrés</string>
+    <string name="settings_forget_confirm">Supprimer l\'extension et le mot de passe enregistrés sur cet appareil ?</string>
+    <string name="settings_advanced">Paramètres SIP avancés</string>
+    <string name="settings_domain">Serveur SIP (vide = valeur VOIPDFK)</string>
+    <string name="settings_port">Port SIP (0 = valeur VOIPDFK)</string>
+    <string name="settings_transport_warning">Transport %1$s : la signalisation et la voix ne sont pas chiffrées. TLS/SRTP sera activé si le serveur le prend en charge.</string>
+    <string name="settings_demo_restart">Le changement de mode démo redémarre l\'application.</string>
+    <string name="settings_voipdfk_domain">Domaine VOIPDFK</string>
+    <string name="settings_not_configured">(non configuré)</string>
+    <string name="settings_port_transport">Port / transport</string>
+    <string name="settings_language">Langue / Language</string>
+    <string name="language_system">Téléphone</string>
+    <string name="none">—</string>
+
+    <!-- Arrière-plan -->
+    <string name="channel_status">État de la connexion</string>
+    <string name="action_exit">Quitter</string>
+    <string name="channel_calls">Appels entrants</string>
+    <string name="service_connected">Connecté — extension %1$s</string>
+    <string name="service_reconnecting">Reconnexion en cours…</string>
+    <string name="service_in_call">En appel avec %1$s</string>
+    <string name="settings_battery">Fonctionnement en arrière-plan</string>
+    <string name="settings_battery_ok">Autorisé (optimisation de batterie désactivée)</string>
+    <string name="settings_battery_fix">Autoriser (désactiver l\'optimisation de batterie)</string>
+
+    <string name="settings_fullscreen">Afficher l\'appel entrant en plein écran</string>
+    <string name="settings_fullscreen_ok">Autorisé</string>
+    <string name="settings_fullscreen_fix">Autoriser (sinon l\'appel n\'apparaît qu\'en notification)</string>
+
+    <!-- Mises à jour -->
+    <string name="update_title">Mise à jour disponible</string>
+    <string name="update_message">La version %1$s est disponible (vous avez %2$s).</string>
+    <string name="update_download">Mettre à jour</string>
+    <string name="update_later">Plus tard</string>
+    <string name="update_downloading">Téléchargement… %1$d %%</string>
+    <string name="update_downloading_unknown">Téléchargement…</string>
+    <string name="update_ready">Téléchargement terminé. Android va demander de confirmer l\'installation.</string>
+    <string name="update_install">Installer</string>
+    <string name="update_permission_hint">La première fois, autorisez VoipDFK Phone à installer des mises à jour, puis revenez et touchez Installer.</string>
+    <string name="update_failed">Échec : %1$s</string>
+    <string name="update_retry">Réessayer</string>
+    <string name="update_corrupted">fichier corrompu (empreinte SHA-256 différente)</string>
+    <string name="cancel_download">Annuler</string>
+    <!-- Politique de confidentialité : résumé court de https://voipdfk.com/confidentialite-android.php -->
+    <string name="privacy_title">Politique de confidentialité</string>
+    <string name="privacy_settings_summary">Ce que l\'application fait de vos données</string>
+    <string name="privacy_back">Retour</string>
+    <string name="privacy_updated">Résumé de la politique du 16 novembre 2026. La version complète sur voipdfk.com fait foi.</string>
+    <string name="privacy_open_full">Consulter la politique complète</string>
+    <string name="privacy_no_app">Aucune application disponible pour ouvrir ce lien.</string>
+    <string name="privacy_brief_title">En bref</string>
+    <string name="privacy_brief">VOIPDFK Phone utilise seulement ce qu\'il faut pour vous connecter au réseau VOIPDFK et passer des appels. Aucune publicité, aucune mesure d\'audience, aucun service tiers. L\'application ne lit pas vos contacts, votre position ni vos fichiers, et ne communique qu\'avec les serveurs VOIPDFK.</string>
+    <string name="privacy_sip_title">Identifiants SIP</string>
+    <string name="privacy_sip">• Servent uniquement à vous connecter au serveur VOIPDFK.\n• Si vous les mémorisez, ils sont chiffrés sur l\'appareil (AES-256, clé protégée par Android) et exclus des sauvegardes.</string>
+    <string name="privacy_voice_title">Appels et voix</string>
+    <string name="privacy_voice">• Le micro sert seulement pendant un appel. Aucun appel n\'est enregistré.\n• L\'historique des 200 derniers appels reste sur l\'appareil.\n• Un appareil relié (Android Auto, montre, casque) peut afficher le nom et le numéro du correspondant.</string>
+    <string name="privacy_directory_title">Annuaire</string>
+    <string name="privacy_directory">• L\'annuaire VOIPDFK est téléchargé depuis services.voipdfk.com et gardé sur l\'appareil.\n• Vos favoris, alias et contacts surveillés restent sur l\'appareil.</string>
+    <string name="privacy_security_title">Sécurité</string>
+    <string name="privacy_security">• Annuaire et mises à jour en HTTPS ; chaque mise à jour est vérifiée (SHA-256).\n• Le mot de passe n\'est jamais transmis en clair.</string>
+    <string name="privacy_security_warning">Les appels passent en SIP sur UDP avec un son non chiffré : la voix ne doit pas être considérée comme confidentielle.</string>
+    <string name="privacy_data_title">Conservation et suppression</string>
+    <string name="privacy_data">• Effacez l\'historique ou les identifiants dans l\'application, ou les données de l\'application dans Android.\n• Les serveurs VOIPDFK peuvent conserver des journaux techniques (adresse IP, métadonnées d\'appels).\n• Demande d\'accès ou de suppression : voipdfk@gmail.com, avec votre extension (jamais votre mot de passe).</string>
+</resources>

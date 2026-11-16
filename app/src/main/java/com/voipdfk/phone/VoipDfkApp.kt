@@ -1,0 +1,91 @@
+package com.voipdfk.phone
+
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Build
+import com.voipdfk.phone.telecom.TelecomBridge
+import com.voipdfk.phone.blf.BlfSubscriptionManager
+import com.voipdfk.phone.contacts.DirectoryRepository
+import com.voipdfk.phone.data.CallHistoryRecorder
+import com.voipdfk.phone.data.PreferencesRepository
+import com.voipdfk.phone.security.CredentialStore
+import com.voipdfk.phone.service.SipForegroundService
+import com.voipdfk.phone.sip.RegistrationState
+import com.voipdfk.phone.sip.DemoSipEngine
+import com.voipdfk.phone.sip.SessionManager
+import com.voipdfk.phone.sip.SipEngine
+import com.voipdfk.phone.sip.UnavailableSipEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+
+/** Injection manuelle : un seul graphe d'objets pour toute l'application. */
+class AppContainer(val app: Application) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val prefs = PreferencesRepository(app)
+    val credentials = CredentialStore(app)
+
+    // Le choix du moteur se fait au démarrage ; changer le mode démo redémarre l'application.
+    val engine: SipEngine = when {
+        BuildConfig.DEBUG && runBlocking { prefs.currentSettings().demoMode } -> DemoSipEngine(scope)
+        // PjsipEngine n'existe que si le module :pjsua2 a été généré (src/pjsip) : chargement par réflexion.
+        BuildConfig.HAS_PJSIP -> Class.forName("com.voipdfk.phone.sip.PjsipEngine")
+            .getConstructor(Context::class.java).newInstance(app) as SipEngine
+        else -> UnavailableSipEngine()
+    }
+
+    val session = SessionManager(engine, prefs, credentials, scope)
+    val directory = DirectoryRepository(prefs)
+    /** Appels visibles par Android Auto, montres et casques (Android 8+). */
+    val telecom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) TelecomBridge(app, engine, scope) else null
+
+    init {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) telecom?.start()
+        BlfSubscriptionManager(engine, prefs.blfExtensions, scope).start()
+        CallHistoryRecorder(engine, prefs, scope).start()
+        session.autoConnectIfEnabled()
+        watchNetwork(app)
+        keepAliveInBackground(app)
+    }
+
+    /** Service de premier plan (icône permanente) tant que la session est active ou en reconnexion. */
+    private fun keepAliveInBackground(app: Application) {
+        scope.launch {
+            session.state.map { it.keepsServiceRunning() }.distinctUntilChanged().collect { run ->
+                if (run) SipForegroundService.start(app) else SipForegroundService.stop(app)
+            }
+        }
+    }
+
+    /** Wi-Fi ↔ cellulaire : demander au moteur de ré-enregistrer sur la nouvelle interface. */
+    private fun watchNetwork(app: Application) {
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        var first = true
+        cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (first) first = false else engine.onNetworkChanged()
+            }
+        })
+    }
+}
+
+class VoipDfkApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}
+
+/** Connecté, en cours de connexion ou en reconnexion automatique (serveur temporairement injoignable). */
+fun RegistrationState.keepsServiceRunning() = this == RegistrationState.Registered ||
+    this == RegistrationState.Registering || this == RegistrationState.ServerUnreachable ||
+    this is RegistrationState.Error

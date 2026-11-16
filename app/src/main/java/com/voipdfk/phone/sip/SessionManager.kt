@@ -1,0 +1,93 @@
+package com.voipdfk.phone.sip
+
+import com.voipdfk.phone.BuildConfig
+import com.voipdfk.phone.data.PreferencesRepository
+import com.voipdfk.phone.security.CredentialStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Orchestration connexion / connexion automatique / déconnexion. */
+class SessionManager(
+    private val engine: SipEngine,
+    private val prefs: PreferencesRepository,
+    private val credentials: CredentialStore,
+    private val scope: CoroutineScope,
+) {
+    private val localError = MutableStateFlow<RegistrationState?>(null)
+    private val _extension = MutableStateFlow<String?>(null)
+    val extension: StateFlow<String?> = _extension
+
+    val state: StateFlow<RegistrationState> =
+        combine(engine.registration, localError) { reg, err -> err ?: reg }
+            .stateIn(scope, SharingStarted.Eagerly, RegistrationState.Unregistered)
+
+    /** Extension mémorisée, pour préremplir l'écran de connexion. */
+    fun savedExtension(): String? = credentials.load()?.extension
+
+    fun autoConnectIfEnabled() {
+        scope.launch {
+            val s = prefs.currentSettings()
+            val saved = credentials.load()
+            if (s.autoConnect && s.rememberCredentials && saved != null && saved.password.isNotEmpty()) {
+                connect(saved.extension, saved.password, remember = true, autoConnect = true)
+            }
+        }
+    }
+
+    fun connect(extension: String, password: String, remember: Boolean, autoConnect: Boolean) {
+        scope.launch {
+            // Un mot de passe vide n'est jamais envoyé au vrai serveur (évite les échecs répétés / fail2ban).
+            if (!engine.isSimulated && password.isEmpty()) {
+                localError.value = RegistrationState.AuthFailed
+                return@launch
+            }
+            prefs.updateSettings { it.copy(rememberCredentials = remember, autoConnect = autoConnect && remember) }
+            // Le mode démo ne mémorise rien : ses identifiants factices ne doivent pas servir au vrai moteur.
+            if (remember && !engine.isSimulated) credentials.save(CredentialStore.Credentials(extension, password))
+            else if (!remember) credentials.clear()
+            val s = prefs.currentSettings()
+            val domain = s.sipDomainOverride.ifBlank { BuildConfig.SIP_DOMAIN }
+            val port = if (s.sipPortOverride > 0) s.sipPortOverride else BuildConfig.SIP_PORT
+            _extension.value = extension
+            if (domain.isBlank() && !engine.isSimulated) {
+                localError.value = RegistrationState.NotConfigured
+                return@launch
+            }
+            localError.value = null
+            engine.register(SipAccount(extension, password, domain, port, BuildConfig.SIP_TRANSPORT))
+        }
+    }
+
+    // La préférence « Connexion automatique » n'est modifiée que par l'utilisateur (Paramètres).
+    fun disconnect() {
+        localError.value = null
+        engine.unregister()
+    }
+
+    /** Reconnexion avec les identifiants mémorisés ; sinon retour à l'écran de connexion. */
+    fun reconnect() {
+        val saved = credentials.load()
+        if (saved != null && saved.password.isNotEmpty()) {
+            scope.launch {
+                val s = prefs.currentSettings()
+                connect(saved.extension, saved.password, remember = true, autoConnect = s.autoConnect)
+            }
+        } else {
+            localError.value = null
+            _extension.value = null
+        }
+    }
+
+    /** Efface identifiants (Keystore inclus) et préférences de connexion. */
+    fun forgetCredentials() {
+        disconnect()
+        credentials.clear()
+        _extension.value = null
+        scope.launch { prefs.clearUserData() }
+    }
+}

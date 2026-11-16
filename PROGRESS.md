@@ -1,0 +1,66 @@
+# Avancement — VoipDFK Phone
+
+_Dernière mise à jour : 2026-11-15_
+
+## Ce qui fonctionne réellement
+- **Build** : `assembleDebug` OK (AGP 9.4.1, Gradle 9.6, SDK 37, min 24). APK : `app/build/outputs/apk/debug/app-debug.apk`.
+- **Tests unitaires** : 5/5 (`CoreLogicTest`) — parseur CSV VOIPDFK, JSON, plafond 10 contacts, diff des abonnements, types d'historique.
+- **Annuaire** : téléchargé depuis l'export CSV existant `services.voipdfk.com/export.php?format=csv` (vérifié sur émulateur : 56 entrées), cache hors ligne, recherche, favoris, alias locaux, actualisation auto (> 24 h) et manuelle.
+- **Tableau de contacts (BLF)** : sélection de 10 contacts maximum dans l'Annuaire, conservée après redémarrage, affichée en grille ; conférences dans une section séparée.
+- **Identifiants** : chiffrés AES-GCM avec une clé Android Keystore, exclus des sauvegardes, effaçables (clé comprise).
+- **Connexion automatique** au lancement : vérifiée sur émulateur (après réinstallation, l'extension est retrouvée).
+- **Historique** : entrant/sortant/manqué, date, durée, rappel ; persistant (200 entrées max).
+- **UI** : connexion, clavier, appel entrant, appel en cours, annuaire, contacts, historique, paramètres (section avancée repliée). Thème VOIPDFK sombre, français.
+
+- **Mise à jour intégrée (v0.2.1)** : vérification de `https://prov.va2dfk.com/version.json`, téléchargement dans l'app avec progression, contrôle SHA-256, installation via la confirmation Android. Cycle complet vérifié sur émulateur (versionCode 2 → 3 depuis le vrai site).
+- **Plein écran Android 14+** : bouton dans Paramètres si l'autorisation « notifications plein écran » est retirée (fréquent sur Samsung).
+- **Connexion réelle** sur le téléphone de l'administrateur : confirmée (2026-11-15). Déconnexion/reconnexion depuis Paramètres corrigée (v0.1.1).
+
+- **Arrière-plan (v0.2.0)** : service de premier plan (`service/SipForegroundService`) actif tant que la session est connectée/en reconnexion, icône dans la barre d'état, notification d'appel entrant avec ouverture plein écran (écran verrouillé), bouton d'exemption d'optimisation de batterie. Vérifié sur émulateur en mode démo ; **pas encore vérifié sur téléphone réel ni en veille prolongée (Doze)**.
+
+- **Bilingue (v0.3.0)** : français / anglais, choix sur l'écran de connexion et dans Paramètres (Téléphone / Français / English). Vérifié sur émulateur Android 16 ; chemin Android 7–12 (`attachBaseContext`) **non testé sur appareil**.
+
+- **Quitter (v0.3.1)** : bouton « Quitter / Exit » dans la notification (désenregistrement SIP, fermeture de l'app, arrêt du service). Vérifié sur émulateur.
+
+- **v0.3.2** : Raccrocher libère l'écran et l'audio immédiatement, sans attendre la réponse du serveur au BYE (retour testeur : en boîte vocale il fallait attendre ou faire « * »). **À confirmer sur le vrai serveur.** Si le serveur ne reçoit jamais le BYE, la cause est côté serveur (adresse Contact/NAT d'Asterisk), à vérifier dans ses journaux. Tablettes : clavier, écran d'appel et connexion bornés en largeur et centrés. Vérifié sur émulateur en 2560×1600 paysage (format Galaxy Tab S4), mode démo.
+- **Google Play (v0.3.5)** : type de build `play` (`bundlePlay`) sans auto-mise à jour ni `REQUEST_INSTALL_PACKAGES` ; signature lue hors projet (`docs/PUBLICATION_PLAY.md`). AAB signé avec la clé d'importation (CN=VOIPDFK, créée le 2026-11-16 dans Android Studio, hors projet) : `app/play/app-play.aab`. Licence PJSIP (GPLv2) à trancher avant publication.
+- **Politique de confidentialité intégrée (v0.3.5)** : écran `ui/screens/PrivacyScreen` avec un résumé court en 6 sections (FR/EN, hors ligne, texte dans strings.xml) et un bouton vers https://voipdfk.com/confidentialite-android.php. Accessible depuis l'écran de connexion et Paramètres ; affiché par-dessus, donc l'onglet ouvert et la saisie sont conservés ; un appel passe devant. Aucune permission ajoutée. Vérifié sur émulateur. **Le résumé est à mettre à jour si la page web change.**
+- **Confidentialité (v0.3.4)** : initialiseur EmojiCompat retiré, donc plus de demande de police d'émojis aux Google Play Services. Audit de l'APK : aucune bibliothèque d'analytique ou de suivi ; seuls hôtes contactés : pbx.voipdfk.com, services.voipdfk.com, prov.va2dfk.com.
+- **Petits écrans (v0.3.3)** : retour testeur sur radio Inrico, où les touches du clavier se chevauchaient. Sous 560 dp de haut : marges réduites, bouton Appeler sur la ligne du numéro, barre d'onglets à icônes seules, touches dimensionnées selon la hauteur restante. Vérifié sur émulateur en 480×640 à 240 dpi (numéroteur et clavier en appel). Non vérifié sur la radio elle-même.
+- **Android Telecom / Android Auto (v0.3.2)** : chaque appel SIP est déclaré à Android en mode « self-managed » (`telecom/TelecomBridge`, `VoipConnectionService`, Android 8+). Android Auto, les montres et les casques peuvent répondre, raccrocher et mettre en attente. Un appel GSM entrant met l'appel SIP en attente. Le routage audio passe par Telecom quand l'appel y est déclaré. Vérifié sur émulateur Android 16 en mode démo : appel entrant décroché puis raccroché avec le bouton du casque, appel sortant raccroché dans l'app. **Non testé dans une vraie voiture ni avec un vrai appel SIP.** Android Auto peut exiger le mode développeur pour une app installée hors Play Store.
+
+## Ce qui est simulé
+- **Mode démonstration** (builds debug uniquement, case à cocher) : `DemoSipEngine` simule l'enregistrement, les appels et les états des contacts. Bandeau jaune « SIMULATION » sur tous les écrans.
+
+## Ce qui n'est pas encore intégré
+- **Moteur SIP réel (PJSIP 2.17)** : intégré et chargé sur l'émulateur. Un REGISTER réel vers pbx.voipdfk.com:4560 a reçu une réponse (refus d'authentification avec un mot de passe vide, tentative involontaire, corrigée depuis). **Pas encore testés avec de vrais identifiants** : enregistrement réussi, appels, audio, attente, transfert, DTMF, présence des contacts.
+- **Hôte SIP** : `pbx.voipdfk.com:4560` (UDP) est préconfiguré. La disponibilité de TLS/SRTP reste à confirmer.
+- **Endpoint JSON de l'annuaire** : proposé, il n'existe pas encore → `docs/API_ANNUAIRE.md`.
+- **Android Telecom / ConnectionService** (intégration au système d'appel, Bluetooth voiture), sonnerie dédiée, démarrage automatique au redémarrage du téléphone : à faire.
+- Audio réel, haut-parleur et Bluetooth (AudioManager / CallEndpoint) : Phase 3.
+- Le nom du contact n'est pas encore résolu depuis l'annuaire pendant un appel (seul le numéro est affiché).
+- Logo officiel : remplacé provisoirement par un logo typographique et une icône de combiné.
+- Licence PJSIP (GPLv2) : décision à prendre avant toute distribution.
+
+## Tests effectués
+| Test | Résultat |
+|---|---|
+| `./gradlew assembleDebug` | OK |
+| `./gradlew testDebugUnitTest` | 5/5 OK |
+| Émulateur Pixel 9a (API 37) : écran de connexion, mode démo + redémarrage | OK |
+| Synchronisation réelle de l'annuaire CSV | OK |
+| Cocher 3 contacts → tableau 3/10 | OK |
+| Appel simulé → écran d'appel → raccrocher → historique | OK |
+| Connexion automatique après réinstallation | OK |
+| PJSIP 2.17 : chargement natif + threads pjsua2 sur émulateur x86_64 | OK |
+| REGISTER réel vers pbx.voipdfk.com:4560 | Réponse reçue (401/403, mot de passe vide) |
+| Connexion avec de vrais identifiants (téléphone Samsung de l'administrateur) | OK (2026-11-15) |
+| Appels réels | OK selon l'administrateur (2026-11-15) |
+| Tableau de contacts (BLF) sur le vrai serveur | OK selon l'administrateur (2026-11-15) |
+| Appareil physique | Samsung (administrateur) : connexion, appels, contacts OK ; batterie, écran verrouillé longue durée et autres modèles **en cours de test** |
+
+## Prochaines étapes
+1. Savoir si TLS/SRTP sont disponibles sur pbx.voipdfk.com.
+2. Tester la connexion avec un vrai compte (saisi par l'utilisateur), puis un appel vers une autre extension et vers 302245.
+3. Phase 3 : ConnectionService autogéré, service de premier plan, notifications, audio.
+4. Faire publier l'endpoint JSON côté services.voipdfk.com (facultatif : le CSV suffit).
