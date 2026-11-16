@@ -31,7 +31,10 @@ Fichier absent, réseau coupé ou JSON invalide : rien ne s'affiche.
 ## Publier une nouvelle version
 
 1. Dans `app/build.gradle.kts`, augmenter `versionCode` (+1) et `versionName`.
-2. Compiler, copier l'APK dans `release/VoipDFK-Phone.apk` et mettre son SHA-256 dans `version.json`.
+2. Compiler la version **release signée avec la clé VOIPDFK** (`voipdfk-upload.jks`, hors projet) :
+   Android Studio → Build → Generate Signed App Bundle or APK → **APK** → clé existante → variante **release**
+   (sortie : `app/release/app-release.apk`). Depuis la 0.3.6, ne plus publier l'APK de débogage.
+   Copier l'APK dans `release/VoipDFK-Phone.apk` et mettre son SHA-256 dans `version.json`.
 3. Envoyer sur le site **d'abord** l'APK, **ensuite** `version.json` mis à jour
    (sinon les utilisateurs seraient avertis avant que le fichier soit disponible).
 

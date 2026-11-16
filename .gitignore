@@ -25,3 +25,4 @@ keystore.properties
 .kotlin/
 /.idea/deploymentTargetSelector.xml
 /.idea/appInsightsSettings.xml
+/app/release/
