@@ -20,6 +20,9 @@ import com.voipdfk.phone.sip.UnavailableSipEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
+import com.voipdfk.phone.data.Contact
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -42,6 +45,11 @@ class AppContainer(val app: Application) {
 
     val session = SessionManager(engine, prefs, credentials, scope)
     val directory = DirectoryRepository(prefs)
+    /** Annuaire enrichi des alias, favoris et BLF (onglet Contacts et écran d'auto). */
+    val contacts: Flow<List<Contact>> =
+        combine(directory.cached, prefs.aliases, prefs.favorites, prefs.blfExtensions) { dir, al, fav, blf ->
+            dir.first.map { Contact(it, al[it.extension], it.extension in fav, it.extension in blf) }
+        }
     /** Appels visibles par Android Auto, montres et casques (Android 8+). */
     val telecom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) TelecomBridge(app, engine, scope) else null
 

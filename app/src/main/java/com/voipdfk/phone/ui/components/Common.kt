@@ -1,5 +1,6 @@
 package com.voipdfk.phone.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,15 +66,21 @@ fun VoipDfkLogo(modifier: Modifier = Modifier, compact: Boolean = false) {
 }
 
 @Composable
-fun registrationLabel(state: RegistrationState): String = when (state) {
-    RegistrationState.Unregistered -> stringResource(R.string.state_unregistered)
-    RegistrationState.Registering -> stringResource(R.string.state_registering)
-    RegistrationState.Registered -> stringResource(R.string.state_registered)
-    RegistrationState.AuthFailed -> stringResource(R.string.state_auth_failed)
-    RegistrationState.ServerUnreachable -> stringResource(R.string.state_unreachable)
-    RegistrationState.NotConfigured -> stringResource(R.string.state_not_configured)
-    RegistrationState.EngineUnavailable -> stringResource(R.string.state_engine_unavailable)
-    is RegistrationState.Error -> stringResource(R.string.state_error, state.reason)
+fun registrationLabel(state: RegistrationState): String =
+    if (state is RegistrationState.Error) stringResource(R.string.state_error, state.reason)
+    else stringResource(registrationLabelRes(state))
+
+/** Message de l'état (hors Compose aussi : écran d'auto) ; [RegistrationState.Error] prend la raison en argument. */
+@StringRes
+fun registrationLabelRes(state: RegistrationState): Int = when (state) {
+    RegistrationState.Unregistered -> R.string.state_unregistered
+    RegistrationState.Registering -> R.string.state_registering
+    RegistrationState.Registered -> R.string.state_registered
+    RegistrationState.AuthFailed -> R.string.state_auth_failed
+    RegistrationState.ServerUnreachable -> R.string.state_unreachable
+    RegistrationState.NotConfigured -> R.string.state_not_configured
+    RegistrationState.EngineUnavailable -> R.string.state_engine_unavailable
+    is RegistrationState.Error -> R.string.state_error
 }
 
 fun registrationColor(state: RegistrationState): Color = when (state) {

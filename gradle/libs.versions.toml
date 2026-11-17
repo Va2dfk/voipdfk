@@ -13,6 +13,7 @@ navigationCompose = "2.9.0"
 datastore = "1.1.7"
 materialIcons = "1.7.8"
 coreTelecom = "1.1.0"
+carApp = "1.7.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -36,6 +37,7 @@ androidx-navigation-compose = { group = "androidx.navigation", name = "navigatio
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIcons" }
 androidx-core-telecom = { group = "androidx.core", name = "core-telecom", version.ref = "coreTelecom" }
+androidx-car-app = { group = "androidx.car.app", name = "app", version.ref = "carApp" }
 
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 

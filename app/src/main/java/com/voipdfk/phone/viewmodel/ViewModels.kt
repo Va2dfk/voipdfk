@@ -22,7 +22,6 @@ import com.voipdfk.phone.sip.DemoSipEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -114,12 +113,7 @@ class DirectoryViewModel(private val c: AppContainer) : ViewModel() {
     val lastSync = state(c.directory.cached.map { it.second }, 0L)
     val quickDials = state(c.prefs.quickDials, QuickDials.defaults)
 
-    val contacts: StateFlow<List<Contact>> = state(
-        combine(c.directory.cached, c.prefs.aliases, c.prefs.favorites, c.prefs.blfExtensions) { dir, al, fav, blf ->
-            dir.first.map { Contact(it, al[it.extension], it.extension in fav, it.extension in blf) }
-        },
-        emptyList(),
-    )
+    val contacts: StateFlow<List<Contact>> = state(c.contacts, emptyList())
 
     init {
         viewModelScope.launch {

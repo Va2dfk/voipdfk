@@ -67,6 +67,7 @@
     <!-- Contacts board (BLF in the code) -->
     <string name="blf_title">My contacts (%1$d/10)</string>
     <string name="blf_empty">No contacts. Check up to 10 contacts in the Directory.</string>
+    <string name="car_empty">No numbers. Add contacts or quick dials in the app.</string>
     <string name="blf_idle">Available</string>
     <string name="blf_busy">Busy</string>
     <string name="blf_ringing">Ringing</string>

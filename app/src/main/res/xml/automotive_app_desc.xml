@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exigé par Android Auto pour les apps de la Car App Library (capacité « template »). -->
+<automotiveApp>
+    <uses name="template" />
+</automotiveApp>

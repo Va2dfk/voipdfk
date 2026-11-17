@@ -67,6 +67,7 @@
     <!-- Tableau de contacts (BLF dans le code) -->
     <string name="blf_title">Mes contacts (%1$d/10)</string>
     <string name="blf_empty">Aucun contact. Cochez jusqu\'à 10 contacts dans l\'Annuaire.</string>
+    <string name="car_empty">Aucun numéro. Ajoutez des contacts ou des numéros rapides dans l\'application.</string>
     <string name="blf_idle">Disponible</string>
     <string name="blf_busy">Occupé</string>
     <string name="blf_ringing">Sonne</string>
