@@ -8,6 +8,7 @@ import android.telecom.DisconnectCause
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.telecom.CallAttributesCompat
+import androidx.core.telecom.CallControlResult
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallsManager
@@ -160,7 +161,9 @@ class TelecomBridge(private val context: Context, private val engine: SipEngine,
 
         /**
          * Avec un appel déclaré, le routage audio doit passer par Telecom, pas par AudioManager.
-         * Retourne false sans appel déclaré ou sans appareil de ce type : l'appelant route alors lui-même.
+         * Retourne true dès qu'un appel est déclaré (même si l'appareil demandé manque : la route reste
+         * alors inchangée, l'appelant ne doit pas toucher à AudioManager). Retourne false sans appel
+         * déclaré : l'appelant route alors lui-même.
          */
         fun routeAudio(route: AudioRoute): Boolean {
             val c = active ?: return false
@@ -172,8 +175,11 @@ class TelecomBridge(private val context: Context, private val engine: SipEngine,
             }
             val ep = c.endpoints.firstOrNull { it.type == type }
                 ?: c.endpoints.firstOrNull { route == AudioRoute.EARPIECE && it.type == CallEndpointCompat.TYPE_WIRED_HEADSET }
-                ?: return false
-            ctl.launch { ctl.requestEndpointChange(ep) }
+                ?: run { Log.w(TAG, "Route audio indisponible : $route"); return true }
+            ctl.launch {
+                val r = ctl.requestEndpointChange(ep)
+                if (r is CallControlResult.Error) Log.w(TAG, "Changement de route refusé : ${r.errorCode}")
+            }
             return true
         }
 

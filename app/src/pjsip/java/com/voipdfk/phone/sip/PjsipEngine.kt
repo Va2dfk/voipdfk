@@ -6,9 +6,13 @@ import android.media.AudioManager
 import android.os.Build
 import com.voipdfk.phone.BuildConfig
 import com.voipdfk.phone.telecom.TelecomBridge
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.pjsip.pjsua2.Account
 import org.pjsip.pjsua2.AccountConfig
 import org.pjsip.pjsua2.AudioMedia
@@ -61,6 +65,12 @@ class PjsipEngine(context: Context) : SipEngine {
     private val buddies = mutableMapOf<String, SipBuddy>()
 
     init {
+        // L'icône haut-parleur montre la route réelle choisie par Android, pas la demande.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+                TelecomBridge.audioRoute.collect { r -> if (r != null) _call.update { it?.copy(audioRoute = r) } }
+            }
+        }
         pj.execute {
             System.loadLibrary("c++_shared")
             System.loadLibrary("pjsua2")
@@ -208,19 +218,17 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     override fun setAudioRoute(route: AudioRoute) {
-        val viaTelecom = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && TelecomBridge.routeAudio(route)
+        // Appel déclaré à Telecom : lui seul route l'audio (règle Google) ; _call suit TelecomBridge.audioRoute.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && TelecomBridge.routeAudio(route)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Même avec Telecom : certains téléphones ignorent la demande de route d'un appel self-managed
-            // et le haut-parleur restait muet. Choisir le même appareil ici est sans conflit.
             val type = when (route) {
                 AudioRoute.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
                 AudioRoute.SPEAKER -> AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                 AudioRoute.BLUETOOTH -> AudioDeviceInfo.TYPE_BLUETOOTH_SCO
             }
             val device = audio.availableCommunicationDevices.firstOrNull { it.type == type }
-            val ok = device != null && audio.setCommunicationDevice(device)
-            if (!ok && !viaTelecom) return
-        } else if (!viaTelecom) {
+            if (device == null || !audio.setCommunicationDevice(device)) return
+        } else {
             @Suppress("DEPRECATION")
             when (route) {
                 AudioRoute.SPEAKER -> { audio.stopBluetoothSco(); audio.isBluetoothScoOn = false; audio.isSpeakerphoneOn = true }
