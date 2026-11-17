@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
 import com.voipdfk.phone.MainActivity
 import com.voipdfk.phone.R
 import com.voipdfk.phone.VoipDfkApp
@@ -19,6 +20,7 @@ import com.voipdfk.phone.settings.AppLanguage
 import com.voipdfk.phone.sip.CallInfo
 import com.voipdfk.phone.sip.CallStatus
 import com.voipdfk.phone.sip.RegistrationState
+import com.voipdfk.phone.telecom.TelecomSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +44,7 @@ class SipForegroundService : Service() {
         super.onCreate()
         createChannels(this)
         // startForeground doit être appelé vite après startForegroundService.
-        promote(statusNotification(getString(R.string.state_registering), null), withMic = false)
+        promote(statusNotification(getString(R.string.state_registering), null), inCall = false, withMic = false)
         val c = (application as VoipDfkApp).container
         scope.launch {
             combine(c.session.state, c.session.extension, c.engine.currentCall) { s, e, call -> Triple(s, e, call) }
@@ -51,7 +53,13 @@ class SipForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_EXIT) exitApp()
+        val engine = (application as VoipDfkApp).container.engine
+        when (intent?.action) {
+            ACTION_EXIT -> exitApp()
+            ACTION_ANSWER -> engine.answer()
+            ACTION_DECLINE -> engine.reject()
+            ACTION_HANGUP -> engine.hangup()
+        }
         return START_STICKY
     }
 
@@ -64,39 +72,43 @@ class SipForegroundService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
-        getSystemService(NotificationManager::class.java).cancel(CALL_ID)
         super.onDestroy()
     }
 
     private fun render(state: RegistrationState, ext: String?, call: CallInfo?) {
-        val nm = getSystemService(NotificationManager::class.java)
         val status = when (state) {
             RegistrationState.Registered -> getString(R.string.service_connected, ext ?: "")
             RegistrationState.Registering -> getString(R.string.state_registering)
             RegistrationState.ServerUnreachable -> getString(R.string.service_reconnecting)
             else -> getString(R.string.state_unregistered)
         }
+        val live = call != null && call.status != CallStatus.ENDED
         val inCall = call != null && call.status != CallStatus.RINGING_IN
         // Le micro en arrière-plan exige le type « microphone » ; Android ne l'autorise que si
         // l'app est visible à ce moment (c'est le cas quand l'utilisateur répond ou compose).
-        promote(statusNotification(status, call.takeIf { inCall }), withMic = inCall)
+        // Android impose que le CallStyle en cours d'appel soit la notification du service de premier plan.
+        val notification = if (call != null && live) callNotification(call) else statusNotification(status, null)
+        promote(notification, inCall = live, withMic = inCall)
 
-        if (call?.status == CallStatus.RINGING_IN) nm.notify(CALL_ID, incomingNotification(call))
-        else nm.cancel(CALL_ID)
     }
 
-    private fun promote(notification: Notification, withMic: Boolean) {
+    private fun promote(notification: Notification, inCall: Boolean, withMic: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             startForeground(STATUS_ID, notification)
             return
         }
         var type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        if (inCall && Build.VERSION.SDK_INT >= 34) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
         if (withMic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         try {
             startForeground(STATUS_ID, notification, type)
         } catch (e: Exception) {
-            // Type micro refusé (app en arrière-plan) : rester au minimum plutôt que planter.
-            if (withMic) promote(notification, withMic = false) else throw e
+            // Type micro/phoneCall refusé (app en arrière-plan) : retirer d'abord le micro, puis phoneCall, plutôt que planter.
+            when {
+                withMic -> promote(notification, inCall, withMic = false)
+                inCall -> promote(notification, inCall = false, withMic = false)
+                else -> throw e
+            }
         }
     }
 
@@ -125,24 +137,38 @@ class SipForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .build()
 
-    private fun incomingNotification(call: CallInfo): Notification =
-        NotificationCompat.Builder(this, CHANNEL_CALLS)
+    private fun actionIntent(code: Int, action: String): PendingIntent = PendingIntent.getService(
+        this, code, Intent(this, SipForegroundService::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** CallStyle exigé par Android pour un appel déclaré à Telecom ; le nom porte « SIMULATION » en démo. */
+    private fun callNotification(call: CallInfo): Notification {
+        val sim = (application as VoipDfkApp).container.engine.isSimulated
+        val person = Person.Builder().setName(TelecomSync.displayName(call, sim)).setImportant(true).build()
+        val ringing = call.status == CallStatus.RINGING_IN
+        val b = NotificationCompat.Builder(this, if (ringing) CHANNEL_CALLS else CHANNEL_STATUS)
             .setSmallIcon(R.drawable.ic_stat_voipdfk)
-            .setContentTitle(getString(R.string.incoming_call))
-            .setContentText(call.remoteName?.let { "$it (${call.remoteNumber})" } ?: call.remoteNumber)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setContentIntent(openAppIntent())
-            // Écran verrouillé/éteint : ouvre directement l'écran d'appel entrant.
-            .setFullScreenIntent(openAppIntent(), true)
             .setOngoing(true)
-            .setAutoCancel(false)
-            .build()
+            .setOnlyAlertOnce(true)
+        if (ringing) {
+            b.setStyle(NotificationCompat.CallStyle.forIncomingCall(person, actionIntent(3, ACTION_DECLINE), actionIntent(4, ACTION_ANSWER)))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                // Écran verrouillé/éteint : ouvre directement l'écran d'appel entrant.
+                .setFullScreenIntent(openAppIntent(), true)
+        } else {
+            b.setStyle(NotificationCompat.CallStyle.forOngoingCall(person, actionIntent(5, ACTION_HANGUP)))
+        }
+        return b.build()
+    }
 
     companion object {
         private const val STATUS_ID = 1
         private const val ACTION_EXIT = "com.voipdfk.phone.action.EXIT"
-        private const val CALL_ID = 2
+        private const val ACTION_ANSWER = "com.voipdfk.phone.action.ANSWER"
+        private const val ACTION_DECLINE = "com.voipdfk.phone.action.DECLINE"
+        private const val ACTION_HANGUP = "com.voipdfk.phone.action.HANGUP"
         // v2 : importance normale pour que l'icône apparaisse dans la barre d'état (un canal « LOW » est masqué).
         private const val CHANNEL_STATUS = "sip_status_v2"
         private const val CHANNEL_CALLS = "incoming_calls_v1"
