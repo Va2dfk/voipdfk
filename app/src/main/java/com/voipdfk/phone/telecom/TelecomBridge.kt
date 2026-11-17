@@ -1,34 +1,30 @@
 package com.voipdfk.phone.telecom
 
 import android.annotation.SuppressLint
-import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
-import android.os.OutcomeReceiver
-import android.telecom.CallAudioState
-import android.telecom.CallEndpoint
-import android.telecom.CallEndpointException
-import android.telecom.Connection
 import android.telecom.DisconnectCause
-import android.telecom.PhoneAccount
-import android.telecom.PhoneAccountHandle
-import android.telecom.TelecomManager
 import android.util.Log
 import androidx.annotation.RequiresApi
-import com.voipdfk.phone.R
+import androidx.core.telecom.CallAttributesCompat
+import androidx.core.telecom.CallControlScope
+import androidx.core.telecom.CallEndpointCompat
+import androidx.core.telecom.CallsManager
 import com.voipdfk.phone.sip.AudioRoute
 import com.voipdfk.phone.sip.CallDirection
 import com.voipdfk.phone.sip.CallInfo
 import com.voipdfk.phone.sip.CallStatus
 import com.voipdfk.phone.sip.SipEngine
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Déclare chaque appel SIP au système d'appels d'Android (Telecom, mode « self-managed », Android 8+).
+ * Déclare chaque appel SIP au système d'appels d'Android via Core-Telecom (Android 8+).
  * Android Auto, les montres et les casques Bluetooth voient alors l'appel et peuvent répondre,
  * raccrocher ou mettre en attente ; Android met aussi notre appel en attente si un appel GSM arrive.
  * Le moteur SIP reste la seule source de vérité : ce pont ne fait que refléter son état.
@@ -36,20 +32,21 @@ import kotlinx.coroutines.launch
  */
 @RequiresApi(Build.VERSION_CODES.O)
 class TelecomBridge(private val context: Context, private val engine: SipEngine, private val scope: CoroutineScope) {
-    private var trackedId: String? = null
+    private lateinit var calls: CallsManager
+    private var current: Declared? = null
 
+    /** Un appel déclaré à Telecom ; [control] est null tant qu'Android ne l'a pas accepté. */
+    private class Declared(val id: String) {
+        @Volatile var control: CallControlScope? = null
+        @Volatile var endpoints: List<CallEndpointCompat> = emptyList()
+        var told: CallStatus? = null // dernier état transmis à Telecom
+        var endedByAndroid = false
+    }
+
+    @SuppressLint("MissingPermission") // MANAGE_OWN_CALLS : permission normale, déclarée au manifeste.
     fun start() {
-        // FEATURE_CONNECTION_SERVICE est remplacé par FEATURE_TELECOM depuis Android 13.
-        val feature = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) PackageManager.FEATURE_TELECOM
-        else @Suppress("DEPRECATION") PackageManager.FEATURE_CONNECTION_SERVICE
-        if (!context.packageManager.hasSystemFeature(feature)) return
         try {
-            telecom().registerPhoneAccount(
-                PhoneAccount.builder(handle(), context.getString(R.string.app_name))
-                    .setCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)
-                    .addSupportedUriScheme(PhoneAccount.SCHEME_SIP)
-                    .build()
-            )
+            calls = CallsManager(context).apply { registerAppWithTelecom(CallsManager.CAPABILITY_BASELINE) }
         } catch (e: Exception) {
             Log.w(TAG, "Telecom indisponible : ${e.javaClass.simpleName}")
             return
@@ -58,125 +55,133 @@ class TelecomBridge(private val context: Context, private val engine: SipEngine,
     }
 
     private fun sync(info: CallInfo?) {
-        if (info?.id != trackedId) {
-            connection?.end()
-            trackedId = info?.id
-            if (info != null) declare(info)
+        if (info?.id != current?.id) {
+            current?.let { update(it) } // l'ancien appel n'est plus celui du moteur : fin
+            current = info?.let { Declared(it.id) }
         }
-        if (info != null) connection?.sync(info)
+        current?.let { update(it) }
     }
 
-    @SuppressLint("MissingPermission") // MANAGE_OWN_CALLS suffit (permission normale) ; SecurityException capturée.
-    private fun declare(info: CallInfo) {
-        val address = Uri.fromParts(PhoneAccount.SCHEME_SIP, info.remoteNumber, null)
-        try {
-            if (info.direction == CallDirection.INCOMING) {
-                telecom().addNewIncomingCall(handle(), Bundle().apply {
-                    putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, address)
-                })
-            } else {
-                telecom().placeCall(address, Bundle().apply {
-                    putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle())
-                })
+    /** L'appel du moteur s'il s'agit toujours de [c] ; null = terminé pour Telecom. */
+    private fun wanted(c: Declared) = engine.currentCall.value?.takeIf { it.id == c.id }
+
+    private fun update(c: Declared) {
+        val info = wanted(c)
+        val ctl = c.control
+        // Ajout en cours : rattrapé dès qu'Android rend le CallControlScope.
+        if (ctl == null && c.told != null) return
+        val previous = c.told
+        val next = info?.status ?: CallStatus.ENDED
+        val actions = TelecomSync.actions(previous, next)
+        c.told = next
+        for (action in actions) {
+            if (action == TelecomAction.ADD) { add(c, info ?: return); continue }
+            val s = ctl ?: return
+            // Fin demandée par Android (onDisconnect) : c'est le pont qui choisit LOCAL.
+            val a = if (action == TelecomAction.DISCONNECT_REMOTE && c.endedByAndroid) TelecomAction.DISCONNECT_LOCAL else action
+            s.launch {
+                when (a) {
+                    // Un appel entrant se « répond », il ne s'active pas (règle Telecom).
+                    TelecomAction.SET_ACTIVE ->
+                        if (previous == CallStatus.RINGING_IN) s.answer(CallAttributesCompat.CALL_TYPE_AUDIO_CALL) else s.setActive()
+                    TelecomAction.SET_INACTIVE -> s.setInactive()
+                    TelecomAction.DISCONNECT_LOCAL -> s.disconnect(DisconnectCause(DisconnectCause.LOCAL))
+                    TelecomAction.DISCONNECT_REMOTE -> s.disconnect(DisconnectCause(DisconnectCause.REMOTE))
+                    TelecomAction.ADD -> Unit
+                }
             }
-        } catch (e: Exception) {
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun add(c: Declared, info: CallInfo) {
+        val attributes = CallAttributesCompat(
+            TelecomSync.displayName(info, engine.isSimulated),
+            Uri.fromParts("sip", info.remoteNumber, null),
+            if (info.direction == CallDirection.INCOMING) CallAttributesCompat.DIRECTION_INCOMING else CallAttributesCompat.DIRECTION_OUTGOING,
+            CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
+            CallAttributesCompat.SUPPORTS_SET_INACTIVE,
+        )
+        // Échec de l'ajout, ou exception renvoyée par Telecom après un ordre impossible : journaliser, sans planter.
+        val onError = CoroutineExceptionHandler { _, e ->
             // L'appel SIP continue sans Telecom (pas d'Android Auto pour cet appel).
             Log.w(TAG, "Appel non déclaré à Telecom : ${e.javaClass.simpleName}")
         }
-    }
-
-    /** Appelé par [VoipConnectionService] quand Android accepte l'appel déclaré. */
-    fun createConnection(): Connection {
-        val info = engine.currentCall.value
-        if (info == null || info.id != trackedId) return Connection.createFailedConnection(DisconnectCause(DisconnectCause.LOCAL))
-        return VoipConnection(info).also { connection = it; it.sync(info) }
-    }
-
-    private fun telecom() = context.getSystemService(TelecomManager::class.java)
-    private fun handle() = PhoneAccountHandle(ComponentName(context, VoipConnectionService::class.java), "voipdfk")
-
-    private inner class VoipConnection(info: CallInfo) : Connection() {
-        private var endedHere = false
-
-        init {
-            connectionProperties = PROPERTY_SELF_MANAGED
-            connectionCapabilities = CAPABILITY_HOLD or CAPABILITY_SUPPORT_HOLD or CAPABILITY_MUTE
-            audioModeIsVoip = true
-            setAddress(Uri.fromParts(PhoneAccount.SCHEME_SIP, info.remoteNumber, null), TelecomManager.PRESENTATION_ALLOWED)
-            val name = info.remoteName ?: info.remoteNumber
-            // Le mode démo ne doit jamais passer pour un vrai appel, même sur l'écran de la voiture.
-            setCallerDisplayName(if (engine.isSimulated) "SIMULATION – $name" else name, TelecomManager.PRESENTATION_ALLOWED)
-        }
-
-        fun sync(info: CallInfo) {
-            when (info.status) {
-                CallStatus.RINGING_IN -> if (state != STATE_RINGING) setRinging()
-                CallStatus.CALLING -> if (state != STATE_DIALING) setDialing()
-                CallStatus.CONNECTED -> if (state != STATE_ACTIVE) setActive()
-                CallStatus.ON_HOLD -> if (state != STATE_HOLDING) setOnHold()
-                CallStatus.ENDED -> end()
+        scope.launch(onError) {
+            try {
+                // Demandes d'Android : relayées au moteur sans attendre le réseau (limite de 5 s).
+                calls.addCall(
+                    attributes,
+                    onAnswer = { obey(c, RemoteRequest.ANSWER) },
+                    onDisconnect = { c.endedByAndroid = true; obey(c, RemoteRequest.DISCONNECT) },
+                    onSetActive = { obey(c, RemoteRequest.SET_ACTIVE) },
+                    onSetInactive = { obey(c, RemoteRequest.SET_INACTIVE) },
+                ) {
+                    c.control = this
+                    active = c
+                    launch { currentCallEndpoint.collect { if (active === c) _audioRoute.value = it.toRoute() } }
+                    launch { availableEndpoints.collect { c.endpoints = it } }
+                    launch {
+                        isMuted.collect { muted ->
+                            // Seulement si différent : évite la boucle moteur ↔ Telecom.
+                            val info = wanted(c)
+                            if (info != null && info.muted != muted) engine.setMuted(muted)
+                        }
+                    }
+                    update(c) // rattrape les changements survenus pendant l'ajout
+                }
+            } finally {
+                c.control = null
+                if (active === c) { active = null; _audioRoute.value = null }
             }
         }
+    }
 
-        fun end() {
-            if (connection === this) connection = null
-            if (state == STATE_DISCONNECTED) return
-            setDisconnected(DisconnectCause(if (endedHere) DisconnectCause.LOCAL else DisconnectCause.REMOTE))
-            destroy()
+    /** Telecom attend une exception si la commande ne peut pas être exécutée. */
+    private fun obey(c: Declared, request: RemoteRequest) {
+        // Raccrocher un appel déjà terminé réussit ; le reste est impossible.
+        val info = wanted(c) ?: if (request == RemoteRequest.DISCONNECT) return else error("Appel SIP déjà terminé")
+        when (TelecomSync.engineCommandFor(request, ringing = info.status == CallStatus.RINGING_IN)) {
+            EngineCommand.ANSWER -> engine.answer()
+            EngineCommand.REJECT -> engine.reject()
+            EngineCommand.HANGUP -> engine.hangup()
+            EngineCommand.HOLD -> engine.setHold(true)
+            EngineCommand.UNHOLD -> engine.setHold(false)
         }
-
-        // Actions venant d'Android (voiture, montre, casque, appel GSM entrant).
-        override fun onAnswer() = engine.answer()
-        override fun onReject() { endedHere = true; engine.reject() }
-        override fun onDisconnect() { endedHere = true; engine.hangup() }
-        override fun onAbort() { endedHere = true; engine.hangup() }
-        override fun onHold() = engine.setHold(true)
-        override fun onUnhold() = engine.setHold(false)
-        override fun onPlayDtmfTone(c: Char) = engine.sendDtmf(c)
-
-        @Volatile var endpoints: List<CallEndpoint> = emptyList()
-        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-        override fun onAvailableCallEndpointsChanged(list: List<CallEndpoint>) { endpoints = list }
     }
 
     companion object {
         private const val TAG = "TelecomBridge"
 
-        @Volatile private var connection: TelecomBridge.VoipConnection? = null
+        @Volatile private var active: Declared? = null
+        private val _audioRoute = MutableStateFlow<AudioRoute?>(null)
+        /** Route audio réelle choisie par Android ; null sans appel déclaré. */
+        val audioRoute: StateFlow<AudioRoute?> = _audioRoute.asStateFlow()
 
         /**
-         * Avec Telecom, le routage audio doit passer par la connexion, pas par AudioManager.
-         * Retourne false si aucun appel n'est déclaré : l'appelant route alors lui-même.
+         * Avec un appel déclaré, le routage audio doit passer par Telecom, pas par AudioManager.
+         * Retourne false sans appel déclaré ou sans appareil de ce type : l'appelant route alors lui-même.
          */
         fun routeAudio(route: AudioRoute): Boolean {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-            val c = connection ?: return false
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                // Android 14+ : setAudioRoute est souvent ignoré, il faut demander un « endpoint ».
-                val type = when (route) {
-                    AudioRoute.EARPIECE -> CallEndpoint.TYPE_EARPIECE
-                    AudioRoute.SPEAKER -> CallEndpoint.TYPE_SPEAKER
-                    AudioRoute.BLUETOOTH -> CallEndpoint.TYPE_BLUETOOTH
-                }
-                val ep = c.endpoints.firstOrNull { it.endpointType == type }
-                    ?: c.endpoints.firstOrNull { route == AudioRoute.EARPIECE && it.endpointType == CallEndpoint.TYPE_WIRED_HEADSET }
-                if (ep != null) {
-                    c.requestCallEndpointChange(ep, Runnable::run, object : OutcomeReceiver<Void, CallEndpointException> {
-                        override fun onResult(r: Void?) = Unit
-                        override fun onError(e: CallEndpointException) { Log.w(TAG, "Route audio refusée : ${e.code}") }
-                    })
-                    return true
-                }
+            val c = active ?: return false
+            val ctl = c.control ?: return false
+            val type = when (route) {
+                AudioRoute.EARPIECE -> CallEndpointCompat.TYPE_EARPIECE
+                AudioRoute.SPEAKER -> CallEndpointCompat.TYPE_SPEAKER
+                AudioRoute.BLUETOOTH -> CallEndpointCompat.TYPE_BLUETOOTH
             }
-            @Suppress("DEPRECATION") // requestCallEndpointChange (API 34) n'existe pas sur 8–13.
-            c.setAudioRoute(
-                when (route) {
-                    AudioRoute.EARPIECE -> CallAudioState.ROUTE_WIRED_OR_EARPIECE
-                    AudioRoute.SPEAKER -> CallAudioState.ROUTE_SPEAKER
-                    AudioRoute.BLUETOOTH -> CallAudioState.ROUTE_BLUETOOTH
-                }
-            )
+            val ep = c.endpoints.firstOrNull { it.type == type }
+                ?: c.endpoints.firstOrNull { route == AudioRoute.EARPIECE && it.type == CallEndpointCompat.TYPE_WIRED_HEADSET }
+                ?: return false
+            ctl.launch { ctl.requestEndpointChange(ep) }
             return true
+        }
+
+        private fun CallEndpointCompat.toRoute() = when (type) {
+            CallEndpointCompat.TYPE_SPEAKER -> AudioRoute.SPEAKER
+            CallEndpointCompat.TYPE_BLUETOOTH -> AudioRoute.BLUETOOTH
+            CallEndpointCompat.TYPE_EARPIECE, CallEndpointCompat.TYPE_WIRED_HEADSET -> AudioRoute.EARPIECE
+            else -> null
         }
     }
 }

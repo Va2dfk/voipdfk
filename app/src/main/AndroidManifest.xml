@@ -76,16 +76,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Maintient l'enregistrement SIP pour recevoir les appels VoIP (comme un téléphone IP)." />
         </service>
-
-        <service
-            android:name=".telecom.VoipConnectionService"
-            tools:targetApi="26"
-            android:exported="true"
-            android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
-            <intent-filter>
-                <action android:name="android.telecom.ConnectionService" />
-            </intent-filter>
-        </service>
     </application>
 
 </manifest>
