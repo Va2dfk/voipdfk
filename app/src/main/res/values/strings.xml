@@ -76,6 +76,14 @@
     <string name="conf_main">Conférence principale</string>
     <string name="conf_secondary">Conférence secondaire</string>
     <string name="conf_emergency">Conférence urgence</string>
+    <string name="allstar_nodes">Nodes AllStar</string>
+    <string name="radio">Radio</string>
+    <string name="quick_add">Ajouter</string>
+    <string name="quick_edit">Modifier</string>
+    <string name="quick_done">Terminé</string>
+    <string name="quick_delete">Supprimer</string>
+    <string name="quick_number">Numéro</string>
+    <string name="quick_label">Nom (facultatif)</string>
     <string name="directory_empty_result">annuaire vide</string>
 
     <!-- Historique -->

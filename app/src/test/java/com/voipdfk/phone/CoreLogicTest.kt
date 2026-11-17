@@ -7,6 +7,9 @@ import com.voipdfk.phone.contacts.DirectoryParsers
 import com.voipdfk.phone.data.CallHistoryRecorder
 import com.voipdfk.phone.data.DirectoryEntry
 import com.voipdfk.phone.data.HistoryType
+import com.voipdfk.phone.data.QuickDial
+import com.voipdfk.phone.data.QuickDialGroup
+import com.voipdfk.phone.data.QuickDials
 import com.voipdfk.phone.sip.CallDirection
 import com.voipdfk.phone.sip.CallInfo
 import com.voipdfk.phone.sip.CallStatus
@@ -15,6 +18,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CoreLogicTest {
+
+    @Test fun quickDialsAddEditDeleteAndStorage() {
+        val node = QuickDial(QuickDialGroup.ALLSTAR, "572870")
+        val radio = QuickDial(QuickDialGroup.RADIO, "1981")
+        val added = QuickDials.replace(listOf(node), null, radio)
+        assertEquals(listOf(node, radio), added)
+        val renamed = node.copy(label = "Node VE2")
+        assertEquals(listOf(renamed, radio), QuickDials.replace(added, node, renamed)) // modifié sur place
+        assertEquals(listOf(radio), QuickDials.replace(added, node, null))
+        assertEquals(added, QuickDials.parseJson(QuickDials.toJson(added)))
+        assertEquals(emptyList<QuickDial>(), QuickDials.parseJson(QuickDials.toJson(emptyList()))) // tout effacé ≠ défauts
+        assertEquals(null, QuickDials.parseJson("pas du json"))
+        assertEquals("*97#123", QuickDials.cleanNumber(" *97-#1 2a3"))
+    }
 
     @Test fun csvExportVoipdfk() {
         // Format réel de services.voipdfk.com/export.php?format=csv (BOM + guillemets).

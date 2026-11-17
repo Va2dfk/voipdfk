@@ -1,5 +1,7 @@
 # Mises à jour de l'application
 
+> **2026-11-16 : distribution par Google Play seulement.** L'APK du site est figé en 0.3.6 ; cette procédure ne sert plus que si on relance la distribution par le site.
+
 À chaque ouverture, l'app lit `version.json` (URL : `BuildConfig.UPDATE_URL`,
 par défaut `https://prov.va2dfk.com/version.json`, modifiable par
 `-Pvoipdfk.updateUrl=...`). Si `versionCode` est plus grand que celui de l'app installée,
@@ -31,7 +33,7 @@ Fichier absent, réseau coupé ou JSON invalide : rien ne s'affiche.
 ## Publier une nouvelle version
 
 1. Dans `app/build.gradle.kts`, augmenter `versionCode` (+1) et `versionName`.
-2. Compiler la version **release signée avec la clé VOIPDFK** (`voipdfk-upload.jks`, hors projet) :
+2. Compiler la version **release signée avec la clé VOIPDFK** (fichier `D:\cles`, hors projet) :
    Android Studio → Build → Generate Signed App Bundle or APK → **APK** → clé existante → variante **release**
    (sortie : `app/release/app-release.apk`). Depuis la 0.3.6, ne plus publier l'APK de débogage.
    Copier l'APK dans `release/VoipDFK-Phone.apk` et mettre son SHA-256 dans `version.json`.

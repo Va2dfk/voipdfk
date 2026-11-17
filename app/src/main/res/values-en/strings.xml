@@ -76,6 +76,14 @@
     <string name="conf_main">Main conference</string>
     <string name="conf_secondary">Secondary conference</string>
     <string name="conf_emergency">Emergency conference</string>
+    <string name="allstar_nodes">AllStar nodes</string>
+    <string name="radio">Radio</string>
+    <string name="quick_add">Add</string>
+    <string name="quick_edit">Edit</string>
+    <string name="quick_done">Done</string>
+    <string name="quick_delete">Delete</string>
+    <string name="quick_number">Number</string>
+    <string name="quick_label">Name (optional)</string>
 
     <!-- History -->
     <string name="history_empty">No calls</string>

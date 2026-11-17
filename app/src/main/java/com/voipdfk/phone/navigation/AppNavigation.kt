@@ -163,7 +163,8 @@ private fun MainTabs(
             }
             composable(Tab.BLF.route) {
                 val states by directory.blfStates.collectAsStateWithLifecycle()
-                BlfScreen(blfSelection, contacts, states, dial)
+                val quickDials by directory.quickDials.collectAsStateWithLifecycle()
+                BlfScreen(blfSelection, contacts, states, quickDials, dial, directory::saveQuickDial)
             }
             composable(Tab.DIRECTORY.route) {
                 val status by directory.syncStatus.collectAsStateWithLifecycle()

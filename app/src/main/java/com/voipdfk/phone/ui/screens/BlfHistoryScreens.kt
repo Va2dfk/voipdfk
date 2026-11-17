@@ -18,21 +18,35 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.automirrored.filled.CallReceived
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CellTower
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,7 +54,9 @@ import com.voipdfk.phone.R
 import com.voipdfk.phone.data.Contact
 import com.voipdfk.phone.data.HistoryEntry
 import com.voipdfk.phone.data.HistoryType
-import com.voipdfk.phone.data.VoipDfkConferences
+import com.voipdfk.phone.data.QuickDial
+import com.voipdfk.phone.data.QuickDialGroup
+import com.voipdfk.phone.data.QuickDials
 import com.voipdfk.phone.sip.BlfState
 import com.voipdfk.phone.ui.components.StatusDot
 import com.voipdfk.phone.ui.components.blfColor
@@ -55,9 +71,13 @@ fun BlfScreen(
     selection: List<String>,
     contacts: List<Contact>,
     states: Map<String, BlfState>,
+    quickDials: List<QuickDial>,
     onCall: (String) -> Unit,
+    onSaveQuickDial: (old: QuickDial?, new: QuickDial?) -> Unit,
 ) {
     val byExt = contacts.associateBy { it.entry.extension }
+    var editing by remember { mutableStateOf<Pair<QuickDialGroup, QuickDial?>?>(null) }
+    var editGroup by remember { mutableStateOf<QuickDialGroup?>(null) }
     LazyVerticalGrid(
         GridCells.Fixed(2), Modifier.fillMaxSize().padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -89,23 +109,100 @@ fun BlfScreen(
                 }
             }
         }
-        item(span = { GridItemSpan(2) }) {
-            Text(stringResource(R.string.conferences), style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 16.dp))
-        }
-        items(VoipDfkConferences.all, key = { "conf" + it.number }) { conf ->
-            Card(onClick = { onCall(conf.number) }) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Groups, null, tint = Turquoise)
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(conf.number, fontWeight = FontWeight.Bold)
-                        Text(stringResource(conf.labelRes), style = MaterialTheme.typography.bodySmall)
+        QuickDialGroup.entries.forEach { group ->
+            item(span = { GridItemSpan(2) }, key = "head" + group.name) {
+                Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(group.title), style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f))
+                    IconButton(onClick = { editing = group to null }) {
+                        Icon(Icons.Filled.Add, stringResource(R.string.quick_add))
+                    }
+                    val editMode = editGroup == group
+                    IconButton(onClick = { editGroup = if (editMode) null else group }) {
+                        if (editMode) Icon(Icons.Filled.Check, stringResource(R.string.quick_done), tint = Turquoise)
+                        else Icon(Icons.Filled.Edit, stringResource(R.string.quick_edit))
+                    }
+                }
+            }
+            items(quickDials.filter { it.group == group }) { q ->
+                // En mode modification (crayon de l'en-tête), toucher la salle l'ouvre au lieu de l'appeler.
+                val editMode = editGroup == group
+                Card(onClick = { if (editMode) editing = group to q else onCall(q.number) }) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(group.icon(), null, tint = Turquoise)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                            Text(q.number, fontWeight = FontWeight.Bold)
+                            quickDialLabel(q)?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (editMode) Icon(Icons.Filled.Edit, stringResource(R.string.quick_edit), tint = Turquoise)
                     }
                 }
             }
         }
     }
+    editing?.let { (group, q) ->
+        QuickDialDialog(group, q, onDismiss = { editing = null }) { new ->
+            onSaveQuickDial(q, new)
+            editing = null
+        }
+    }
+}
+
+private fun QuickDialGroup.icon() = when (this) {
+    QuickDialGroup.CONFERENCE -> Icons.Filled.Groups
+    QuickDialGroup.ALLSTAR -> Icons.Filled.CellTower
+    QuickDialGroup.RADIO -> Icons.Filled.Radio
+}
+
+@Composable
+private fun quickDialLabel(q: QuickDial): String? =
+    q.label.ifBlank { null } ?: QuickDials.defaultLabels[q.number]?.let { stringResource(it) }
+
+/** Ajout ([initial] null) ou modification/suppression d'un numéro rapide ; onSave(null) = supprimer. */
+@Composable
+private fun QuickDialDialog(
+    group: QuickDialGroup,
+    initial: QuickDial?,
+    onDismiss: () -> Unit,
+    onSave: (QuickDial?) -> Unit,
+) {
+    var number by rememberSaveable { mutableStateOf(initial?.number ?: "") }
+    val shownLabel = initial?.let { quickDialLabel(it) } ?: ""
+    var label by rememberSaveable { mutableStateOf(shownLabel) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(group.title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    number, { number = QuickDials.cleanNumber(it).take(20) }, singleLine = true,
+                    label = { Text(stringResource(R.string.quick_number)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                )
+                OutlinedTextField(
+                    label, { label = it.take(40) }, singleLine = true,
+                    label = { Text(stringResource(R.string.quick_label)) },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(QuickDial(group, number, label.trim())) }, enabled = number.isNotEmpty()) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (initial != null) TextButton(onClick = { onSave(null) }) {
+                    Text(stringResource(R.string.quick_delete), color = StatusBusy)
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+    )
 }
 
 @Composable

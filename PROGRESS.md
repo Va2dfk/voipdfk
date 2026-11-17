@@ -1,12 +1,13 @@
 # Avancement — VoipDFK Phone
 
-_Dernière mise à jour : 2026-11-15_
+_Dernière mise à jour : 2026-11-17_
 
 ## Ce qui fonctionne réellement
 - **Build** : `assembleDebug` OK (AGP 9.4.1, Gradle 9.6, SDK 37, min 24). APK : `app/build/outputs/apk/debug/app-debug.apk`.
 - **Tests unitaires** : 5/5 (`CoreLogicTest`) — parseur CSV VOIPDFK, JSON, plafond 10 contacts, diff des abonnements, types d'historique.
 - **Annuaire** : téléchargé depuis l'export CSV existant `services.voipdfk.com/export.php?format=csv` (vérifié sur émulateur : 56 entrées), cache hors ligne, recherche, favoris, alias locaux, actualisation auto (> 24 h) et manuelle.
-- **Tableau de contacts (BLF)** : sélection de 10 contacts maximum dans l'Annuaire, conservée après redémarrage, affichée en grille ; conférences dans une section séparée.
+- **Tableau de contacts (BLF)** : sélection de 10 contacts maximum dans l'Annuaire, conservée après redémarrage, affichée en grille ; sections de numéros rapides modifiables (ajout/modification/suppression, enregistrées sur l'appareil) : Conférences (302245, 3022, 1911), Nodes AllStar (572870), Radio (1981). Publié en 0.3.7. En 0.3.8, le crayon est dans l'en-tête de section, à côté du + (mode modification). Vérifié sur émulateur en mode démo.
+- **Haut-parleur (v0.3.8)** : route audio par `requestCallEndpointChange` (Android 14+) et `setCommunicationDevice` (Android 12+) en plus de Telecom ; le haut-parleur ne s'activait pas sur certains téléphones. Compilé ; non vérifié sur un vrai téléphone.
 - **Identifiants** : chiffrés AES-GCM avec une clé Android Keystore, exclus des sauvegardes, effaçables (clé comprise).
 - **Connexion automatique** au lancement : vérifiée sur émulateur (après réinstallation, l'extension est retrouvée).
 - **Historique** : entrant/sortant/manqué, date, durée, rappel ; persistant (200 entrées max).

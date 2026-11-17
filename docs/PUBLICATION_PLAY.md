@@ -27,7 +27,7 @@ voipdfk.upload.keyAlias=upload
 voipdfk.upload.keyPassword=<mot de passe>
 ```
 
-Sauvegarder `voipdfk-upload.jks` et ses mots de passe en lieu sûr. Avec la signature d'application Google Play
+La clé réellement créée (assistant Android Studio, 2026-11-16) est le fichier `D:\cles`. Sauvegarder ce fichier et ses mots de passe en lieu sûr. Avec la signature d'application Google Play
 (par défaut), une clé d'importation perdue peut être remplacée via le support Google, mais cela prend du temps.
 
 Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-play.aab`.

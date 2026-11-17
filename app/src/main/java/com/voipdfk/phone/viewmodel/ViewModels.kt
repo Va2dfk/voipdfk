@@ -6,6 +6,8 @@ import com.voipdfk.phone.AppContainer
 import com.voipdfk.phone.blf.toggleBlf
 import com.voipdfk.phone.contacts.SyncResult
 import com.voipdfk.phone.data.Contact
+import com.voipdfk.phone.data.QuickDial
+import com.voipdfk.phone.data.QuickDials
 import com.voipdfk.phone.data.UserSettings
 import com.voipdfk.phone.update.UpdateChecker
 import com.voipdfk.phone.settings.AppLanguage
@@ -110,6 +112,7 @@ class DirectoryViewModel(private val c: AppContainer) : ViewModel() {
     val blfStates = c.engine.blfStates
     val blfSelection = state(c.prefs.blfExtensions, emptyList())
     val lastSync = state(c.directory.cached.map { it.second }, 0L)
+    val quickDials = state(c.prefs.quickDials, QuickDials.defaults)
 
     val contacts: StateFlow<List<Contact>> = state(
         combine(c.directory.cached, c.prefs.aliases, c.prefs.favorites, c.prefs.blfExtensions) { dir, al, fav, blf ->
@@ -136,6 +139,10 @@ class DirectoryViewModel(private val c: AppContainer) : ViewModel() {
 
     fun toggleFavorite(ext: String) = viewModelScope.launch { c.prefs.toggleFavorite(ext) }
     fun setAlias(ext: String, alias: String?) = viewModelScope.launch { c.prefs.setAlias(ext, alias) }
+    /** Ajoute, modifie ou supprime un numéro rapide (voir [QuickDials.replace]). */
+    fun saveQuickDial(old: QuickDial?, new: QuickDial?) = viewModelScope.launch {
+        c.prefs.setQuickDials(QuickDials.replace(c.prefs.quickDials.first(), old, new))
+    }
     fun toggleBlf(ext: String) = viewModelScope.launch {
         c.prefs.setBlfExtensions(toggleBlf(c.prefs.blfExtensions.first(), ext))
     }

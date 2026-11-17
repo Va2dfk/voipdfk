@@ -208,17 +208,19 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     override fun setAudioRoute(route: AudioRoute) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && TelecomBridge.routeAudio(route)) {
-            // Appel déclaré à Telecom : c'est lui qui route (AudioManager créerait des conflits).
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val viaTelecom = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && TelecomBridge.routeAudio(route)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Même avec Telecom : certains téléphones ignorent la demande de route d'un appel self-managed
+            // et le haut-parleur restait muet. Choisir le même appareil ici est sans conflit.
             val type = when (route) {
                 AudioRoute.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
                 AudioRoute.SPEAKER -> AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                 AudioRoute.BLUETOOTH -> AudioDeviceInfo.TYPE_BLUETOOTH_SCO
             }
-            val device = audio.availableCommunicationDevices.firstOrNull { it.type == type } ?: return
-            if (!audio.setCommunicationDevice(device)) return
-        } else {
+            val device = audio.availableCommunicationDevices.firstOrNull { it.type == type }
+            val ok = device != null && audio.setCommunicationDevice(device)
+            if (!ok && !viaTelecom) return
+        } else if (!viaTelecom) {
             @Suppress("DEPRECATION")
             when (route) {
                 AudioRoute.SPEAKER -> { audio.stopBluetoothSco(); audio.isBluetoothScoOn = false; audio.isSpeakerphoneOn = true }

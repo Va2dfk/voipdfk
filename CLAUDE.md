@@ -23,11 +23,11 @@ App Android SIP pour les radioamateurs du réseau VOIPDFK. Package `com.voipdfk.
 - `contacts/` : annuaire (JSON proposé → repli CSV existant). Contrat : `docs/API_ANNUAIRE.md`.
 - `blf/` : plafond 10, `BlfSubscriptionManager` fait le diff abonnements actifs/souhaités.
 - `viewmodel/`, `navigation/`, `ui/` : Compose, thème sombre VOIPDFK unique.
-- `telecom/` : `TelecomBridge` reflète l'appel du moteur dans Android Telecom (self-managed, Android 8+) pour Android Auto/montres/casques ; le moteur reste la source de vérité. Avec un appel déclaré, router l'audio via `TelecomBridge.routeAudio`, pas AudioManager.
+- `telecom/` : `TelecomBridge` reflète l'appel du moteur dans Android Telecom (self-managed, Android 8+) pour Android Auto/montres/casques ; le moteur reste la source de vérité. Route audio : `TelecomBridge.routeAudio` (Android 14+ : `requestCallEndpointChange`) **et**, sur Android 12+, `setCommunicationDevice` aussi (certains téléphones ignorent la demande Telecom : le haut-parleur restait muet).
 - Dossier `di/` du plan initial : non créé tant qu'il serait vide.
 
 ## Règles
-- APK du site (prov.va2dfk.com) : toujours la variante `release` signée avec la clé VOIPDFK (`voipdfk-upload.jks`, hors projet), jamais `app-debug.apk`. Procédure : `docs/MISE_A_JOUR.md`.
+- Distribution : **Google Play seulement** depuis la 0.3.7 (décision du 2026-11-16, test fermé Alpha). L'APK de prov.va2dfk.com reste figé en 0.3.6 ; ne plus le mettre à jour sauf demande. S'il fallait le refaire : variante `release` signée avec la clé VOIPDFK (fichier `D:\cles`, hors projet), jamais `app-debug.apk` (`docs/MISE_A_JOUR.md`).
 - Jamais de mot de passe dans les logs, le code, Git ou un fichier non chiffré. `toString()` des objets d'identifiants masque le mot de passe.
 - Le mode démo doit toujours afficher le bandeau « SIMULATION ». Aucune fausse implémentation SIP présentée comme réelle.
 - Ne jamais toucher au serveur FreePBX/Asterisk ni au pare-feu.

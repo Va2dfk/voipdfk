@@ -89,6 +89,12 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    // --- Numéros rapides (conférences, nodes AllStar, radio) : modifiables, défauts VOIPDFK sinon ---
+    val quickDials: Flow<List<QuickDial>> =
+        store.data.map { QuickDials.parseJson(it[QUICK_DIALS]) ?: QuickDials.defaults }
+
+    suspend fun setQuickDials(list: List<QuickDial>) = store.edit { it[QUICK_DIALS] = QuickDials.toJson(list) }
+
     // --- Cache de l'annuaire ---
     val cachedDirectory: Flow<Pair<List<DirectoryEntry>, Long>> = store.data.map { p ->
         DirectoryParsers.parseJson(p[DIRECTORY_CACHE] ?: "") to (p[DIRECTORY_TIME] ?: 0L)
@@ -144,5 +150,6 @@ class PreferencesRepository(private val context: Context) {
         val DIRECTORY_CACHE = stringPreferencesKey("directory_cache")
         val DIRECTORY_TIME = longPreferencesKey("directory_time")
         val HISTORY = stringPreferencesKey("history")
+        val QUICK_DIALS = stringPreferencesKey("quick_dials")
     }
 }

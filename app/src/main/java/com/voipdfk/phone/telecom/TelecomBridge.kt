@@ -7,7 +7,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.OutcomeReceiver
 import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
+import android.telecom.CallEndpointException
 import android.telecom.Connection
 import android.telecom.DisconnectCause
 import android.telecom.PhoneAccount
@@ -130,6 +133,10 @@ class TelecomBridge(private val context: Context, private val engine: SipEngine,
         override fun onHold() = engine.setHold(true)
         override fun onUnhold() = engine.setHold(false)
         override fun onPlayDtmfTone(c: Char) = engine.sendDtmf(c)
+
+        @Volatile var endpoints: List<CallEndpoint> = emptyList()
+        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        override fun onAvailableCallEndpointsChanged(list: List<CallEndpoint>) { endpoints = list }
     }
 
     companion object {
@@ -144,6 +151,23 @@ class TelecomBridge(private val context: Context, private val engine: SipEngine,
         fun routeAudio(route: AudioRoute): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
             val c = connection ?: return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Android 14+ : setAudioRoute est souvent ignoré, il faut demander un « endpoint ».
+                val type = when (route) {
+                    AudioRoute.EARPIECE -> CallEndpoint.TYPE_EARPIECE
+                    AudioRoute.SPEAKER -> CallEndpoint.TYPE_SPEAKER
+                    AudioRoute.BLUETOOTH -> CallEndpoint.TYPE_BLUETOOTH
+                }
+                val ep = c.endpoints.firstOrNull { it.endpointType == type }
+                    ?: c.endpoints.firstOrNull { route == AudioRoute.EARPIECE && it.endpointType == CallEndpoint.TYPE_WIRED_HEADSET }
+                if (ep != null) {
+                    c.requestCallEndpointChange(ep, Runnable::run, object : OutcomeReceiver<Void, CallEndpointException> {
+                        override fun onResult(r: Void?) = Unit
+                        override fun onError(e: CallEndpointException) { Log.w(TAG, "Route audio refusée : ${e.code}") }
+                    })
+                    return true
+                }
+            }
             @Suppress("DEPRECATION") // requestCallEndpointChange (API 34) n'existe pas sur 8–13.
             c.setAudioRoute(
                 when (route) {

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>affiche</title>
+<!-- Affiche 1080×1350 (Discord, Facebook). Couleurs et logo repris de banner.html ; captures réelles de ../phone/. -->
+<style>
+  html,body{margin:0;width:1080px;height:1350px;overflow:hidden}
+  body{background:radial-gradient(ellipse 80% 55% at 50% 0%, #0d3a63 0, #061326 70%);
+       font-family:Roboto,"Segoe UI",sans-serif;color:#fff;text-align:center}
+  header{display:flex;align-items:center;justify-content:center;gap:26px;padding-top:58px}
+  .badge{width:104px;height:104px;border-radius:50%;
+         background:linear-gradient(135deg,#13B7F5,#43E5D4);display:flex;align-items:center;justify-content:center;
+         box-shadow:0 0 0 8px rgba(67,229,212,.08)}
+  .mark{font-weight:900;font-size:78px;letter-spacing:-2px}
+  .mark .dfk{color:#43E5D4} .mark .phone{font-weight:300;letter-spacing:0;margin-left:12px}
+  .slogan{font-size:30px;color:#dbeaf5;margin:18px 0 0} .slogan.en{font-size:24px;color:#8aa7c2;margin-top:6px}
+  .phones{position:relative;height:640px;margin-top:40px}
+  .ph{position:absolute;top:40px;width:300px;border-radius:38px;border:9px solid #1b2c40;
+      box-shadow:0 26px 60px rgba(0,0,0,.55);overflow:hidden;background:#000}
+  .ph img{display:block;width:100%}
+  .ph.l{left:120px;transform:rotate(-7deg)} .ph.r{right:120px;transform:rotate(7deg)}
+  .ph.c{top:0;left:50%;margin-left:-175px;width:350px;z-index:2;border-color:#24384f}
+  ul{list-style:none;margin:30px auto 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:18px 40px;
+     width:900px;text-align:left;font-size:27px;color:#dbeaf5}
+  li{position:relative;padding-left:28px} li span{display:block;font-size:21px;color:#8aa7c2;margin-top:2px}
+  li::before{position:absolute;left:0;top:12px;content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:#43E5D4;
+             }
+  .dl{display:inline-block;margin-top:50px;padding:20px 46px;border-radius:44px;
+      background:linear-gradient(135deg,#13B7F5,#43E5D4);color:#061326;font-size:34px;font-weight:700}
+  .note{font-size:22px;line-height:1.5;color:#8aa7c2;margin-top:36px}
+</style></head>
+<body>
+  <header>
+    <div class="badge"><svg width="58" height="58" viewBox="0 0 24 24"><path fill="#061326" d="M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z"/></svg></div>
+    <div class="mark">VOIP<span class="dfk">DFK</span><span class="phone">Phone</span></div>
+  </header>
+  <p class="slogan">L'application Android des radioamateurs du réseau VOIPDFK</p>
+  <p class="slogan en">The Android app for amateur radio operators on the VOIPDFK network</p>
+  <div class="phones">
+    <div class="ph l"><img src="../phone/03-annuaire.png"></div>
+    <div class="ph r"><img src="../phone/04-contacts.png"></div>
+    <div class="ph c"><img src="../phone/02-clavier.png"></div>
+  </div>
+  <ul>
+    <li>Appels avec votre extension<span>Calls with your extension</span></li>
+    <li>Annuaire des membres<span>Member directory</span></li>
+    <li>Favoris et état des contacts<span>Favorites and contact status</span></li>
+    <li>Bluetooth et Android Auto<span>Bluetooth and Android Auto</span></li>
+    <li>Appels même en veille<span>Calls even in standby</span></li>
+    <li>Bilingue<span>Bilingual</span></li>
+  </ul>
+  <div class="note">Android 7+ · téléphones et tablettes · gratuit pour les membres VOIPDFK<br>phones and tablets · free for VOIPDFK members</div>
+</body></html>
