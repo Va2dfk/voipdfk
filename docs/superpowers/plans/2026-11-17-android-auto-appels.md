@@ -34,7 +34,7 @@
 
 ---
 
-### Tâche 1 : pont Core-Telecom à la place du ConnectionService
+### Task 1: pont Core-Telecom à la place du ConnectionService
 
 **Fichiers :**
 - Modifier : `gradle/libs.versions.toml`, `app/build.gradle.kts` (dépendance `core-telecom`)
@@ -101,7 +101,7 @@ Ajouter dans `TelecomSyncTest`, puis implémenter `engineCommandFor` :
 
 ---
 
-### Tâche 2 : route audio par Core-Telecom
+### Task 2: route audio par Core-Telecom
 
 **Fichiers :**
 - Modifier : `app/src/pjsip/java/com/voipdfk/phone/sip/PjsipEngine.kt:210-237` (`setAudioRoute`, `stopAudioMode`)
@@ -118,7 +118,7 @@ Ajouter dans `TelecomSyncTest`, puis implémenter `engineCommandFor` :
 
 ---
 
-### Tâche 3 : service d'appel et notification CallStyle
+### Task 3: service d'appel et notification CallStyle
 
 **Fichiers :**
 - Modifier : `app/src/main/AndroidManifest.xml` (permission `FOREGROUND_SERVICE_PHONE_CALL`, type `phoneCall` ajouté à `SipForegroundService`)
@@ -134,7 +134,7 @@ Ajouter dans `TelecomSyncTest`, puis implémenter `engineCommandFor` :
 
 ---
 
-### Tâche 4 : écran d'auto (Car App Library, catégorie CALLING)
+### Task 4: écran d'auto (Car App Library, catégorie CALLING)
 
 **Fichiers :**
 - Modifier : `gradle/libs.versions.toml`, `app/build.gradle.kts` (dépendance `car-app`)
@@ -175,7 +175,7 @@ Ajouter dans `TelecomSyncTest`, puis implémenter `engineCommandFor` :
 
 ---
 
-### Tâche 5 : vérification au DHU et sur le téléphone, puis version
+### Task 5: vérification au DHU et sur le téléphone, puis version
 
 **Fichiers :** `app/build.gradle.kts` (versionCode 14, versionName 0.3.9), `PROGRESS.md`
 
