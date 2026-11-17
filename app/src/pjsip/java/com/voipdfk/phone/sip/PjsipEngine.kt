@@ -4,11 +4,14 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import android.util.Log
+import androidx.annotation.RequiresApi
 import com.voipdfk.phone.BuildConfig
 import com.voipdfk.phone.telecom.TelecomBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -63,11 +66,13 @@ class PjsipEngine(context: Context) : SipEngine {
     @Volatile private var call: SipCall? = null
     @Volatile private var callMedia: AudioMedia? = null
     private val buddies = mutableMapOf<String, SipBuddy>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Volatile private var wantedRoute: AudioRoute? = null
 
     init {
         // L'icône haut-parleur montre la route réelle choisie par Android, pas la demande.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            scope.launch {
                 TelecomBridge.audioRoute.collect { r -> if (r != null) _call.update { it?.copy(audioRoute = r) } }
             }
         }
@@ -202,6 +207,9 @@ class PjsipEngine(context: Context) : SipEngine {
         val mic = ep.audDevManager().captureDevMedia
         if (muted) mic.stopTransmit(media) else mic.startTransmit(media)
         _call.update { it?.copy(muted = muted) }
+        // Muet système = isMuted de Core-Telecom : un muet venu de l'auto se lève ainsi depuis le téléphone.
+        // Posé après _call : le pont voit déjà le bon état et ne renvoie rien (pas de boucle).
+        audio.isMicrophoneMute = muted
     }
 
     override fun setHold(onHold: Boolean) = onPj {
@@ -219,15 +227,23 @@ class PjsipEngine(context: Context) : SipEngine {
 
     override fun setAudioRoute(route: AudioRoute) {
         // Appel déclaré à Telecom : lui seul route l'audio (règle Google) ; _call suit TelecomBridge.audioRoute.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && TelecomBridge.routeAudio(route)) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val type = when (route) {
-                AudioRoute.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-                AudioRoute.SPEAKER -> AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-                AudioRoute.BLUETOOTH -> AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && TelecomBridge.routeAudio(route)) {
+            // API 31–33 : Connection.setAudioRoute laisse parfois le haut-parleur muet (Samsung S20+, Android 13) ;
+            // secours AudioManager si Telecom n'a pas appliqué la route après 1 s. Jamais sur 34+.
+            if (Build.VERSION.SDK_INT in Build.VERSION_CODES.S..Build.VERSION_CODES.TIRAMISU) {
+                wantedRoute = route
+                scope.launch {
+                    delay(1000)
+                    val now = TelecomBridge.audioRoute.value ?: return@launch // appel terminé
+                    if (wantedRoute != route || now == route) return@launch // demande plus récente, ou réussie
+                    Log.w(TAG, "Route Telecom non appliquée, secours AudioManager : $route")
+                    if (setCommunicationDevice(route)) _call.update { it?.copy(audioRoute = route) }
+                }
             }
-            val device = audio.availableCommunicationDevices.firstOrNull { it.type == type }
-            if (device == null || !audio.setCommunicationDevice(device)) return
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (!setCommunicationDevice(route)) return
         } else {
             @Suppress("DEPRECATION")
             when (route) {
@@ -239,11 +255,23 @@ class PjsipEngine(context: Context) : SipEngine {
         _call.update { it?.copy(audioRoute = route) }
     }
 
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun setCommunicationDevice(route: AudioRoute): Boolean {
+        val type = when (route) {
+            AudioRoute.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+            AudioRoute.SPEAKER -> AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            AudioRoute.BLUETOOTH -> AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        }
+        val device = audio.availableCommunicationDevices.firstOrNull { it.type == type } ?: return false
+        return audio.setCommunicationDevice(device)
+    }
+
     private fun startAudioMode() { audio.mode = AudioManager.MODE_IN_COMMUNICATION }
 
     private fun stopAudioMode() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audio.clearCommunicationDevice()
         @Suppress("DEPRECATION") audio.isSpeakerphoneOn = false
+        audio.isMicrophoneMute = false // ne pas laisser le micro système coupé après l'appel
         audio.mode = AudioManager.MODE_NORMAL
     }
 
@@ -310,6 +338,7 @@ class PjsipEngine(context: Context) : SipEngine {
     }
 
     companion object {
+        private const val TAG = "PjsipEngine"
         /** `"VE2VB Benoît" <sip:1001@pbx:4560>` → ("1001", "VE2VB Benoît"). */
         fun parseRemote(uri: String): Pair<String, String?> {
             val name = Regex("^\\s*\"?([^\"<]*?)\"?\\s*<").find(uri)?.groupValues?.get(1)?.trim()?.ifBlank { null }

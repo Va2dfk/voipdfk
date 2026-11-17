@@ -69,6 +69,13 @@ class AppContainer(val app: Application) {
                 if (run) SipForegroundService.start(app) else SipForegroundService.stop(app)
             }
         }
+        // Processus créé par Android Auto en arrière-plan : le démarrage ci-dessus a pu être refusé.
+        // Un appel en cours exige le service (CallStyle, type phoneCall/micro) : nouvel essai.
+        scope.launch {
+            engine.currentCall.map { it != null }.distinctUntilChanged().collect { inCall ->
+                if (inCall && !SipForegroundService.running) SipForegroundService.start(app)
+            }
+        }
     }
 
     /** Wi-Fi ↔ cellulaire : demander au moteur de ré-enregistrer sur la nouvelle interface. */

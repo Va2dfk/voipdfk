@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import com.voipdfk.phone.MainActivity
@@ -42,6 +43,7 @@ class SipForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         createChannels(this)
         // startForeground doit être appelé vite après startForegroundService.
         promote(STATUS_ID, statusNotification(getString(R.string.state_registering), null), inCall = false, withMic = false)
@@ -71,6 +73,7 @@ class SipForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         scope.cancel()
         super.onDestroy()
     }
@@ -105,6 +108,7 @@ class SipForegroundService : Service() {
         try {
             startForeground(id, notification, type)
         } catch (e: Exception) {
+            Log.w(TAG, "FGS type refusé : ${e.javaClass.simpleName}")
             // Type micro/phoneCall refusé (app en arrière-plan) : retirer d'abord le micro, puis phoneCall, plutôt que planter.
             when {
                 withMic -> promote(id, notification, inCall, withMic = false)
@@ -166,6 +170,7 @@ class SipForegroundService : Service() {
     }
 
     companion object {
+        private const val TAG = "SipFgService"
         private const val STATUS_ID = 1
         private const val RINGING_ID = 2
         private const val ONGOING_ID = 3
@@ -190,11 +195,16 @@ class SipForegroundService : Service() {
             )
         }
 
+        /** Vrai entre onCreate et onDestroy (le démarrage peut être refusé en arrière-plan). */
+        @Volatile var running = false
+            private set
+
         fun start(context: Context) {
             val i = Intent(context, SipForegroundService::class.java)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(i) else context.startService(i)
             } catch (e: IllegalStateException) {
+                Log.w(TAG, "Démarrage du service refusé : ${e.javaClass.simpleName}")
                 // Démarrage refusé depuis l'arrière-plan (Android 12+) : il sera relancé à la prochaine ouverture.
             }
         }
