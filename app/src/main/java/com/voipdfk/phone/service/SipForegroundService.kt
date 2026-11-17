@@ -44,7 +44,7 @@ class SipForegroundService : Service() {
         super.onCreate()
         createChannels(this)
         // startForeground doit être appelé vite après startForegroundService.
-        promote(statusNotification(getString(R.string.state_registering), null), inCall = false, withMic = false)
+        promote(STATUS_ID, statusNotification(getString(R.string.state_registering), null), inCall = false, withMic = false)
         val c = (application as VoipDfkApp).container
         scope.launch {
             combine(c.session.state, c.session.extension, c.engine.currentCall) { s, e, call -> Triple(s, e, call) }
@@ -88,25 +88,27 @@ class SipForegroundService : Service() {
         // l'app est visible à ce moment (c'est le cas quand l'utilisateur répond ou compose).
         // Android impose que le CallStyle en cours d'appel soit la notification du service de premier plan.
         val notification = if (call != null && live) callNotification(call) else statusNotification(status, null)
-        promote(notification, inCall = live, withMic = inCall)
+        // ID distinct par état : le passage à « sonnerie » est ainsi une nouvelle publication qui alerte (son, heads-up) sur CHANNEL_CALLS.
+        val id = when { call == null || !live -> STATUS_ID; call.status == CallStatus.RINGING_IN -> RINGING_ID; else -> ONGOING_ID }
+        promote(id, notification, inCall = live, withMic = inCall)
 
     }
 
-    private fun promote(notification: Notification, inCall: Boolean, withMic: Boolean) {
+    private fun promote(id: Int, notification: Notification, inCall: Boolean, withMic: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            startForeground(STATUS_ID, notification)
+            startForeground(id, notification)
             return
         }
         var type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         if (inCall && Build.VERSION.SDK_INT >= 34) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
         if (withMic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         try {
-            startForeground(STATUS_ID, notification, type)
+            startForeground(id, notification, type)
         } catch (e: Exception) {
             // Type micro/phoneCall refusé (app en arrière-plan) : retirer d'abord le micro, puis phoneCall, plutôt que planter.
             when {
-                withMic -> promote(notification, inCall, withMic = false)
-                inCall -> promote(notification, inCall = false, withMic = false)
+                withMic -> promote(id, notification, inCall, withMic = false)
+                inCall -> promote(id, notification, inCall = false, withMic = false)
                 else -> throw e
             }
         }
@@ -165,6 +167,8 @@ class SipForegroundService : Service() {
 
     companion object {
         private const val STATUS_ID = 1
+        private const val RINGING_ID = 2
+        private const val ONGOING_ID = 3
         private const val ACTION_EXIT = "com.voipdfk.phone.action.EXIT"
         private const val ACTION_ANSWER = "com.voipdfk.phone.action.ANSWER"
         private const val ACTION_DECLINE = "com.voipdfk.phone.action.DECLINE"
