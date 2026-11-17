@@ -23,7 +23,7 @@ App Android SIP pour les radioamateurs du réseau VOIPDFK. Package `com.voipdfk.
 - `contacts/` : annuaire (JSON proposé → repli CSV existant). Contrat : `docs/API_ANNUAIRE.md`.
 - `blf/` : plafond 10, `BlfSubscriptionManager` fait le diff abonnements actifs/souhaités.
 - `viewmodel/`, `navigation/`, `ui/` : Compose, thème sombre VOIPDFK unique.
-- `telecom/` : `TelecomBridge` reflète l'appel du moteur dans Android Telecom (self-managed, Android 8+) pour Android Auto/montres/casques ; le moteur reste la source de vérité. Route audio : `TelecomBridge.routeAudio` (Core-Telecom `requestEndpointChange`) ; `setCommunicationDevice` seulement sans appel déclaré, sauf secours API 31–33 (`PjsipEngine.setAudioRoute`) : si 1 s après la demande Telecom n'a pas appliqué la route (haut-parleur muet vu sur Samsung S20+, Android 13, via `Connection.setAudioRoute`). Jamais sur API 34+.
+- `telecom/` : `TelecomBridge` reflète l'appel du moteur dans Android Telecom (self-managed, Android 8+) pour Android Auto/montres/casques ; le moteur reste la source de vérité. Route audio : `TelecomBridge.routeAudio` (Core-Telecom `requestEndpointChange`), puis sur Android 12+ secours `setCommunicationDevice` si l'appareil réellement actif (`audio.communicationDevice`) n'est pas le bon après 1 s : l'app possède le mode audio, donc Android ignore la demande de Telecom (vérifié sur S20+, Android 13, 2026-11-17). Sans appel déclaré : `setCommunicationDevice` (12+) ou AudioManager.
 - Dossier `di/` du plan initial : non créé tant qu'il serait vide.
 
 ## Règles

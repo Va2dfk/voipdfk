@@ -228,14 +228,15 @@ class PjsipEngine(context: Context) : SipEngine {
     override fun setAudioRoute(route: AudioRoute) {
         // Appel déclaré à Telecom : lui seul route l'audio (règle Google) ; _call suit TelecomBridge.audioRoute.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && TelecomBridge.routeAudio(route)) {
-            // API 31–33 : Connection.setAudioRoute laisse parfois le haut-parleur muet (Samsung S20+, Android 13) ;
-            // secours AudioManager si Telecom n'a pas appliqué la route après 1 s. Jamais sur 34+.
-            if (Build.VERSION.SDK_INT in Build.VERSION_CODES.S..Build.VERSION_CODES.TIRAMISU) {
+            // Android 12+ : c'est l'app qui possède le mode audio (MODE_IN_COMMUNICATION), donc la demande de
+            // Telecom est ignorée et le son reste à l'écouteur alors que Telecom annonce SPEAKER (vu sur S20+,
+            // Android 13). Secours : si l'appareil réellement actif n'est pas le bon après 1 s, on le choisit nous-mêmes.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 wantedRoute = route
                 scope.launch {
                     delay(1000)
-                    val now = TelecomBridge.audioRoute.value ?: return@launch // appel terminé
-                    if (wantedRoute != route || now == route) return@launch // demande plus récente, ou réussie
+                    TelecomBridge.audioRoute.value ?: return@launch // appel terminé
+                    if (wantedRoute != route || audio.communicationDevice?.type == deviceType(route)) return@launch
                     Log.w(TAG, "Route Telecom non appliquée, secours AudioManager : $route")
                     if (setCommunicationDevice(route)) _call.update { it?.copy(audioRoute = route) }
                 }
@@ -257,13 +258,14 @@ class PjsipEngine(context: Context) : SipEngine {
 
     @RequiresApi(Build.VERSION_CODES.S)
     private fun setCommunicationDevice(route: AudioRoute): Boolean {
-        val type = when (route) {
-            AudioRoute.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-            AudioRoute.SPEAKER -> AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-            AudioRoute.BLUETOOTH -> AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-        }
-        val device = audio.availableCommunicationDevices.firstOrNull { it.type == type } ?: return false
+        val device = audio.availableCommunicationDevices.firstOrNull { it.type == deviceType(route) } ?: return false
         return audio.setCommunicationDevice(device)
+    }
+
+    private fun deviceType(route: AudioRoute) = when (route) {
+        AudioRoute.EARPIECE -> AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+        AudioRoute.SPEAKER -> AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        AudioRoute.BLUETOOTH -> AudioDeviceInfo.TYPE_BLUETOOTH_SCO
     }
 
     private fun startAudioMode() { audio.mode = AudioManager.MODE_IN_COMMUNICATION }
