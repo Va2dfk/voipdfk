@@ -34,6 +34,8 @@ Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-pl
 
 ## Déclarations Play Console attendues
 - Service de premier plan `specialUse` et `microphone` (maintien de l'enregistrement SIP, appel en cours).
+- Service de premier plan `phoneCall` (depuis la 0.3.9 : appel en cours déclaré à Android Telecom, Android Auto).
+- Android Auto (catégorie CALLING, en bêta chez Google) : test fermé ou interne seulement.
 - `USE_FULL_SCREEN_INTENT` (appels entrants : usage permis pour une app d'appels).
 - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (réception des appels VoIP en veille).
 - Politique de confidentialité : https://voipdfk.com/confidentialite-android.php
