@@ -1,6 +1,11 @@
 package com.voipdfk.phone.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -65,6 +70,9 @@ import kotlinx.coroutines.delay
 
 private val KEYS = listOf("123", "456", "789", "*0#").map { it.toList() }
 
+/** Garde seulement ce qui se compose (chiffres, * # +), 20 caractères max : « 514-555 1234 » collé → « 5145551234 ». */
+fun dialable(text: String): String = text.filter { it.isDigit() || it in "*#+" }.take(20)
+
 @Composable
 fun Keypad(onKey: (Char) -> Unit, modifier: Modifier = Modifier) {
     // Largeur bornée (tablettes) et hauteur des touches réduite si l'écran est court (radios Inrico, etc.) :
@@ -119,10 +127,25 @@ fun DialerScreen(
             ) { Icon(Icons.Filled.Call, stringResource(R.string.call), Modifier.size(if (compact) 22.dp else 32.dp)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                number.ifEmpty { stringResource(R.string.dial_hint) },
-                fontSize = if (compact) 24.sp else 36.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
-                color = if (number.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
+            // Champ éditable : clavier du téléphone ou appui long → Coller ; le clavier de l'app reste utilisable.
+            val size = if (compact) 24.sp else 36.sp
+            BasicTextField(
+                value = number,
+                onValueChange = { number = dialable(it) },
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = size, textAlign = TextAlign.Center),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                cursorBrush = SolidColor(Turquoise),
+                modifier = Modifier.weight(1f),
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.Center) {
+                        if (number.isEmpty()) Text(
+                            stringResource(R.string.dial_hint), fontSize = size, textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(),
+                        )
+                        field()
+                    }
+                },
             )
             if (number.isNotEmpty()) IconButton(onClick = { number = number.dropLast(1) }) {
                 Icon(Icons.AutoMirrored.Filled.Backspace, stringResource(R.string.erase))
@@ -130,7 +153,7 @@ fun DialerScreen(
             // Petit écran : bouton Appeler sur la ligne du numéro pour laisser la hauteur au clavier.
             if (compact) callButton()
         }
-        Keypad({ if (number.length < 20) number += it }, Modifier.fillMaxWidth().weight(1f, fill = false))
+        Keypad({ number = dialable(number + it) },Modifier.fillMaxWidth().weight(1f, fill = false))
         if (!compact) callButton()
         if (canSimulateIncoming) TextButton(onClick = onSimulateIncoming) {
             Text(stringResource(R.string.simulate_incoming))
