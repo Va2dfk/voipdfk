@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
  */
 class SipForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val ringer by lazy { IncomingRinger(this) }
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
@@ -74,6 +75,7 @@ class SipForegroundService : Service() {
 
     override fun onDestroy() {
         running = false
+        ringer.stop()
         scope.cancel()
         super.onDestroy()
     }
@@ -94,7 +96,7 @@ class SipForegroundService : Service() {
         // ID distinct par état : le passage à « sonnerie » est ainsi une nouvelle publication qui alerte (son, heads-up) sur CHANNEL_CALLS.
         val id = when { call == null || !live -> STATUS_ID; call.status == CallStatus.RINGING_IN -> RINGING_ID; else -> ONGOING_ID }
         promote(id, notification, inCall = live, withMic = inCall)
-
+        if (live && call?.status == CallStatus.RINGING_IN) ringer.start() else ringer.stop()
     }
 
     private fun promote(id: Int, notification: Notification, inCall: Boolean, withMic: Boolean) {
@@ -180,18 +182,21 @@ class SipForegroundService : Service() {
         private const val ACTION_HANGUP = "com.voipdfk.phone.action.HANGUP"
         // v2 : importance normale pour que l'icône apparaisse dans la barre d'état (un canal « LOW » est masqué).
         private const val CHANNEL_STATUS = "sip_status_v2"
-        private const val CHANNEL_CALLS = "incoming_calls_v1"
+        // v2 : canal muet, la sonnerie et la vibration viennent d'IncomingRinger (sinon double son).
+        private const val CHANNEL_CALLS = "incoming_calls_v2"
 
         fun createChannels(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val nm = context.getSystemService(NotificationManager::class.java)
             nm.deleteNotificationChannel("sip_status")
+            nm.deleteNotificationChannel("incoming_calls_v1")
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_STATUS, context.getString(R.string.channel_status), NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { setShowBadge(false); setSound(null, null); enableVibration(false) }
             )
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH)
+                    .apply { setSound(null, null); enableVibration(false) }
             )
         }
 
