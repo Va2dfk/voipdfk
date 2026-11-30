@@ -96,6 +96,7 @@ class VoipDfkApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.voipdfk.phone.diag.DiagnosticLog.installCrashRecorder(this)
         container = AppContainer(this)
     }
 }

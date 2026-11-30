@@ -167,4 +167,24 @@
     <string name="privacy_security_warning">Calls use SIP over UDP with unencrypted audio: voice should not be considered confidential.</string>
     <string name="privacy_data_title">Retention and deletion</string>
     <string name="privacy_data">• Clear the history or credentials in the app, or the app\'s data in Android.\n• VOIPDFK servers may keep technical logs (IP address, call metadata).\n• Access or deletion request: voipdfk@gmail.com, with your extension (never your password).</string>
+    <string name="diag_title">Diagnostic log</string>
+    <string name="diag_settings_summary">App closures and errors, to copy when reporting a problem</string>
+    <string name="diag_summary">Stays on this phone: nothing is sent. Passwords are masked. Tap “Copy” to share it.</string>
+    <string name="diag_copy">Copy</string>
+    <string name="diag_copied">Log copied</string>
+    <string name="diag_loading">Loading…</string>
+    <string name="diag_exits">Recent app closures</string>
+    <string name="diag_exits_unsupported">Not available before Android 11.</string>
+    <string name="diag_crash">Last recorded crash</string>
+    <string name="diag_log">App log</string>
+    <string name="diag_none">None</string>
+    <string name="diag_reason_crash">Crash</string>
+    <string name="diag_reason_anr">Not responding (ANR)</string>
+    <string name="diag_reason_memory">Closed for low memory</string>
+    <string name="diag_reason_system">Closed by the system</string>
+    <string name="diag_reason_battery">Closed by the system (resources, battery)</string>
+    <string name="diag_reason_self">Closed by the app (Quit)</string>
+    <string name="diag_reason_user">Stopped by the user</string>
+    <string name="diag_reason_updated">App updated</string>
+    <string name="diag_reason_other">Other (code %1$d)</string>
 </resources>

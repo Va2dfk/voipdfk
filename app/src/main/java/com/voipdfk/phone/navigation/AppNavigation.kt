@@ -47,6 +47,7 @@ import com.voipdfk.phone.ui.screens.InCallScreen
 import com.voipdfk.phone.ui.screens.IncomingCallScreen
 import com.voipdfk.phone.ui.screens.LoginScreen
 import com.voipdfk.phone.ui.screens.PrivacyScreen
+import com.voipdfk.phone.ui.screens.DiagnosticsScreen
 import com.voipdfk.phone.ui.screens.SettingsScreen
 import com.voipdfk.phone.ui.screens.UpdateDialog
 import com.voipdfk.phone.ui.screens.isCompactHeight
@@ -78,6 +79,7 @@ fun VoipDfkRoot(
     update?.let { UpdateDialog(it, session::startUpdate, { session.installUpdate() }, session::dismissUpdate) }
     // Accessible connecté ou non ; un appel en cours passe toujours devant.
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
 
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -104,7 +106,7 @@ fun VoipDfkRoot(
                 )
                 else -> {
                     StatusBanner(state, extension)
-                    MainTabs(session, phone, directory, onDemoModeChange) { showPrivacy = true }
+                    MainTabs(session, phone, directory, onDemoModeChange, { showPrivacy = true }) { showDiagnostics = true }
                 }
             }
             }
@@ -112,6 +114,9 @@ fun VoipDfkRoot(
             // Un appel passe toujours devant.
             if (showPrivacy && current == null) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { PrivacyScreen(onBack = { showPrivacy = false }) }
+            }
+            if (showDiagnostics && current == null) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { DiagnosticsScreen(onBack = { showDiagnostics = false }) }
             }
             }
         }
@@ -125,6 +130,7 @@ private fun MainTabs(
     directory: DirectoryViewModel,
     onDemoModeChange: (Boolean) -> Unit,
     onShowPrivacy: () -> Unit,
+    onShowDiagnostics: () -> Unit,
 ) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
@@ -194,6 +200,7 @@ private fun MainTabs(
                     onLogin = session::reconnect,
                     onForget = session::forgetCredentials,
                     onPrivacy = onShowPrivacy,
+                    onDiagnostics = onShowDiagnostics,
                 )
             }
         }

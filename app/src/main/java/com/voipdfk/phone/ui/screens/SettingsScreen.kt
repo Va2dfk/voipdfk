@@ -53,6 +53,7 @@ import com.voipdfk.phone.ui.theme.StatusBusy
 import com.voipdfk.phone.ui.theme.StatusRinging
 import com.voipdfk.phone.ui.theme.Turquoise
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import java.text.DateFormat
 import java.util.Date
@@ -72,6 +73,7 @@ fun SettingsScreen(
     onLogin: () -> Unit,
     onForget: () -> Unit,
     onPrivacy: () -> Unit,
+    onDiagnostics: () -> Unit,
 ) {
     var confirmForget by remember { mutableStateOf(false) }
     var advanced by remember { mutableStateOf(false) }
@@ -126,6 +128,20 @@ fun SettingsScreen(
                 Text(stringResource(R.string.privacy_title), style = MaterialTheme.typography.titleSmall)
                 Text(
                     stringResource(R.string.privacy_settings_summary),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+        }
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onDiagnostics).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.BugReport, null, tint = Turquoise)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(stringResource(R.string.diag_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.diag_settings_summary),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

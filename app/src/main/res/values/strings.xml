@@ -169,4 +169,24 @@
     <string name="privacy_security_warning">Les appels passent en SIP sur UDP avec un son non chiffré : la voix ne doit pas être considérée comme confidentielle.</string>
     <string name="privacy_data_title">Conservation et suppression</string>
     <string name="privacy_data">• Effacez l\'historique ou les identifiants dans l\'application, ou les données de l\'application dans Android.\n• Les serveurs VOIPDFK peuvent conserver des journaux techniques (adresse IP, métadonnées d\'appels).\n• Demande d\'accès ou de suppression : voipdfk@gmail.com, avec votre extension (jamais votre mot de passe).</string>
+    <string name="diag_title">Journal de diagnostic</string>
+    <string name="diag_settings_summary">Fermetures et erreurs de l\'application, à copier pour signaler un problème</string>
+    <string name="diag_summary">Reste sur ce téléphone : rien n\'est envoyé. Les mots de passe sont masqués. Touchez « Copier » pour le transmettre.</string>
+    <string name="diag_copy">Copier</string>
+    <string name="diag_copied">Journal copié</string>
+    <string name="diag_loading">Chargement…</string>
+    <string name="diag_exits">Fermetures récentes de l\'application</string>
+    <string name="diag_exits_unsupported">Non disponible avant Android 11.</string>
+    <string name="diag_crash">Dernier plantage enregistré</string>
+    <string name="diag_log">Journal de l\'application</string>
+    <string name="diag_none">Aucun</string>
+    <string name="diag_reason_crash">Plantage</string>
+    <string name="diag_reason_anr">Ne répondait plus (ANR)</string>
+    <string name="diag_reason_memory">Fermée par manque de mémoire</string>
+    <string name="diag_reason_system">Fermée par le système</string>
+    <string name="diag_reason_battery">Fermée par le système (ressources, batterie)</string>
+    <string name="diag_reason_self">Fermée par l\'application (Quitter)</string>
+    <string name="diag_reason_user">Arrêtée par l\'utilisateur</string>
+    <string name="diag_reason_updated">Mise à jour de l\'application</string>
+    <string name="diag_reason_other">Autre (code %1$d)</string>
 </resources>
