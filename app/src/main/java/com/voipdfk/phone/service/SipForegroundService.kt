@@ -53,6 +53,16 @@ class SipForegroundService : Service() {
             combine(c.session.state, c.session.extension, c.engine.currentCall) { s, e, call -> Triple(s, e, call) }
                 .collect { (state, ext, call) -> render(state, ext, call) }
         }
+        scope.launch {
+            var last = 0
+            c.engine.voicemail.collect { n ->
+                val count = n ?: return@collect
+                val nm = getSystemService(NotificationManager::class.java)
+                if (count > last) nm.notify(VOICEMAIL_ID, voicemailNotification(count))
+                else if (count == 0) nm.cancel(VOICEMAIL_ID)
+                last = count
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -145,6 +155,16 @@ class SipForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .build()
 
+    private fun voicemailNotification(count: Int): Notification =
+        NotificationCompat.Builder(this, CHANNEL_VOICEMAIL)
+            .setSmallIcon(R.drawable.ic_stat_voipdfk)
+            .setContentTitle(getString(R.string.voicemail))
+            .setContentText(resources.getQuantityString(R.plurals.voicemail_new, count, count))
+            .setNumber(count)
+            .setContentIntent(openAppIntent())
+            .setAutoCancel(true)
+            .build()
+
     private fun actionIntent(code: Int, action: String): PendingIntent = PendingIntent.getService(
         this, code, Intent(this, SipForegroundService::class.java).setAction(action),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -176,6 +196,8 @@ class SipForegroundService : Service() {
         private const val STATUS_ID = 1
         private const val RINGING_ID = 2
         private const val ONGOING_ID = 3
+        private const val VOICEMAIL_ID = 4
+        private const val CHANNEL_VOICEMAIL = "voicemail_v1"
         private const val ACTION_EXIT = "com.voipdfk.phone.action.EXIT"
         private const val ACTION_ANSWER = "com.voipdfk.phone.action.ANSWER"
         private const val ACTION_DECLINE = "com.voipdfk.phone.action.DECLINE"
@@ -197,6 +219,9 @@ class SipForegroundService : Service() {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_CALLS, context.getString(R.string.channel_calls), NotificationManager.IMPORTANCE_HIGH)
                     .apply { setSound(null, null); enableVibration(false) }
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_VOICEMAIL, context.getString(R.string.voicemail), NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
 

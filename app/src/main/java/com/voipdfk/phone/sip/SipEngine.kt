@@ -1,5 +1,6 @@
 package com.voipdfk.phone.sip
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Compte SIP de l'utilisateur. Le mot de passe ne doit jamais être journalisé. */
@@ -43,6 +44,18 @@ data class CallInfo(
     val startedAtMillis: Long = System.currentTimeMillis(),
 )
 
+/** Code FreePBX de sa propre boîte vocale (le serveur demande le NIP). */
+const val VOICEMAIL_NUMBER = "*97"
+
+private val NO_MWI: StateFlow<Int?> = MutableStateFlow(null)
+private val VOICE_MESSAGE = Regex("(?im)^Voice-Message:\\s*(\\d+)/")
+private val WAITING = Regex("(?im)^Messages-Waiting:\\s*(yes|no)")
+
+/** Pur (testé) : nombre de nouveaux messages d'un NOTIFY message-summary (RFC 3842), null si illisible. */
+fun parseMwi(message: String): Int? =
+    VOICE_MESSAGE.find(message)?.groupValues?.get(1)?.toIntOrNull()
+        ?: WAITING.find(message)?.groupValues?.get(1)?.let { if (it.equals("yes", true)) 1 else 0 }
+
 /** États d'extension Asterisk (hints) tels que reçus via SUBSCRIBE/NOTIFY. */
 enum class BlfState { UNKNOWN, IDLE, RINGING, BUSY, OFFLINE }
 
@@ -59,6 +72,8 @@ interface SipEngine {
     val registration: StateFlow<RegistrationState>
     val currentCall: StateFlow<CallInfo?>
     val blfStates: StateFlow<Map<String, BlfState>>
+    /** Nouveaux messages vocaux (MWI du serveur) ; null tant que le serveur n'a rien indiqué. */
+    val voicemail: StateFlow<Int?> get() = NO_MWI
 
     fun register(account: SipAccount)
     fun unregister()

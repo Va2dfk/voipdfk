@@ -83,6 +83,7 @@ class SessionViewModel(private val c: AppContainer) : ViewModel() {
 class PhoneViewModel(private val c: AppContainer) : ViewModel() {
     private val engine = c.engine
     val call = engine.currentCall
+    val voicemail = engine.voicemail
     val history = state(c.prefs.history, emptyList())
 
     fun dial(number: String) {

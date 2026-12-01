@@ -165,7 +165,8 @@ private fun MainTabs(
     ) { inner ->
         NavHost(nav, Tab.PHONE.route, Modifier.padding(inner)) {
             composable(Tab.PHONE.route) {
-                DialerScreen(dial, phone.canSimulateIncoming, phone::simulateIncoming)
+                val voicemail by phone.voicemail.collectAsStateWithLifecycle()
+                DialerScreen(dial, voicemail, phone.canSimulateIncoming, phone::simulateIncoming)
             }
             composable(Tab.BLF.route) {
                 val states by directory.blfStates.collectAsStateWithLifecycle()

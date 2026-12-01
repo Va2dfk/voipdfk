@@ -24,6 +24,10 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Voicemail
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import com.voipdfk.phone.sip.VOICEMAIL_NUMBER
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
@@ -109,6 +113,7 @@ fun isCompactHeight() = LocalConfiguration.current.screenHeightDp < 560
 @Composable
 fun DialerScreen(
     onCall: (String) -> Unit,
+    voicemail: Int?,
     canSimulateIncoming: Boolean,
     onSimulateIncoming: () -> Unit,
 ) {
@@ -125,6 +130,14 @@ fun DialerScreen(
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = StatusAvailable),
                 modifier = Modifier.size(if (compact) 44.dp else 72.dp),
             ) { Icon(Icons.Filled.Call, stringResource(R.string.call), Modifier.size(if (compact) 22.dp else 32.dp)) }
+        }
+        // Messagerie vocale (*97), avec le nombre de nouveaux messages signalé par le serveur.
+        val voicemailButton = @Composable {
+            IconButton(onClick = { onCall(VOICEMAIL_NUMBER) }) {
+                BadgedBox(badge = { if ((voicemail ?: 0) > 0) Badge { Text(voicemail.toString()) } }) {
+                    Icon(Icons.Filled.Voicemail, stringResource(R.string.voicemail), tint = Turquoise)
+                }
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Champ éditable : clavier du téléphone ou appui long → Coller ; le clavier de l'app reste utilisable.
@@ -151,10 +164,15 @@ fun DialerScreen(
                 Icon(Icons.AutoMirrored.Filled.Backspace, stringResource(R.string.erase))
             }
             // Petit écran : bouton Appeler sur la ligne du numéro pour laisser la hauteur au clavier.
-            if (compact) callButton()
+            if (compact) { voicemailButton(); callButton() }
         }
         Keypad({ number = dialable(number + it) },Modifier.fillMaxWidth().weight(1f, fill = false))
-        if (!compact) callButton()
+        // Bouton Appeler centré, messagerie à sa gauche (l'espace à droite équilibre la rangée).
+        if (!compact) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            voicemailButton()
+            callButton()
+            Spacer(Modifier.size(48.dp))
+        }
         if (canSimulateIncoming) TextButton(onClick = onSimulateIncoming) {
             Text(stringResource(R.string.simulate_incoming))
         }

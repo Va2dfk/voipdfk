@@ -31,6 +31,7 @@ import org.pjsip.pjsua2.OnCallMediaStateParam
 import org.pjsip.pjsua2.OnCallStateParam
 import org.pjsip.pjsua2.OnIncomingCallParam
 import org.pjsip.pjsua2.OnRegStateParam
+import org.pjsip.pjsua2.OnMwiInfoParam
 import org.pjsip.pjsua2.TransportConfig
 import org.pjsip.pjsua2.pjmedia_type
 import org.pjsip.pjsua2.pjrpid_activity
@@ -57,6 +58,8 @@ class PjsipEngine(context: Context) : SipEngine {
     override val currentCall: StateFlow<CallInfo?> = _call
     private val _blf = MutableStateFlow<Map<String, BlfState>>(emptyMap())
     override val blfStates: StateFlow<Map<String, BlfState>> = _blf
+    private val _voicemail = MutableStateFlow<Int?>(null)
+    override val voicemail: StateFlow<Int?> = _voicemail
 
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val pj = Executors.newSingleThreadExecutor { Thread(it, "pjsua2") }
@@ -122,6 +125,7 @@ class PjsipEngine(context: Context) : SipEngine {
         buddies.values.forEach { it.delete() }
         buddies.clear()
         _blf.value = emptyMap()
+        _voicemail.value = null
         account?.let { it.shutdown(); it.delete() }
         account = null
         _registration.value = RegistrationState.Unregistered
@@ -143,6 +147,11 @@ class PjsipEngine(context: Context) : SipEngine {
             if (_registration.value == RegistrationState.AuthFailed) pj.execute {
                 if (account === this) { shutdown(); delete(); account = null }
             }
+        }
+
+        // FreePBX envoie le MWI sans abonnement (« mailboxes » du poste) ; PJSIP accepte ces NOTIFY par défaut.
+        override fun onMwiInfo(prm: OnMwiInfoParam) {
+            parseMwi(prm.rdata.wholeMsg)?.let { _voicemail.value = it }
         }
 
         override fun onIncomingCall(prm: OnIncomingCallParam) {

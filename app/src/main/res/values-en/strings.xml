@@ -187,4 +187,9 @@
     <string name="diag_reason_user">Stopped by the user</string>
     <string name="diag_reason_updated">App updated</string>
     <string name="diag_reason_other">Other (code %1$d)</string>
+    <string name="voicemail">Voicemail</string>
+    <plurals name="voicemail_new">
+        <item quantity="one">%1$d new voice message</item>
+        <item quantity="other">%1$d new voice messages</item>
+    </plurals>
 </resources>
