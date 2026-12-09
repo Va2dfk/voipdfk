@@ -171,7 +171,8 @@ private fun MainTabs(
             composable(Tab.BLF.route) {
                 val states by directory.blfStates.collectAsStateWithLifecycle()
                 val quickDials by directory.quickDials.collectAsStateWithLifecycle()
-                BlfScreen(blfSelection, contacts, states, quickDials, dial, directory::saveQuickDial)
+                val ringtones by directory.ringtones.collectAsStateWithLifecycle()
+                BlfScreen(blfSelection, contacts, states, quickDials, dial, directory::saveQuickDial, ringtones, directory::setRingtone)
             }
             composable(Tab.DIRECTORY.route) {
                 val status by directory.syncStatus.collectAsStateWithLifecycle()

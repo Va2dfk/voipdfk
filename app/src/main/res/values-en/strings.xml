@@ -192,4 +192,6 @@
         <item quantity="one">%1$d new voice message</item>
         <item quantity="other">%1$d new voice messages</item>
     </plurals>
+    <string name="ringtone">Ringtone</string>
+    <string name="ringtone_for">Ringtone for extension</string>
 </resources>

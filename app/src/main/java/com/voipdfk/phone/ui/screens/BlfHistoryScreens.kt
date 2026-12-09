@@ -1,5 +1,15 @@
 package com.voipdfk.phone.ui.screens
 
+import android.app.Activity
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -74,8 +84,31 @@ fun BlfScreen(
     quickDials: List<QuickDial>,
     onCall: (String) -> Unit,
     onSaveQuickDial: (old: QuickDial?, new: QuickDial?) -> Unit,
+    ringtones: Map<String, String>,
+    onSetRingtone: (ext: String, uri: String?) -> Unit,
 ) {
     val byExt = contacts.associateBy { it.entry.extension }
+    // Extension dont on choisit la sonnerie (gardée pendant le sélecteur d'Android).
+    var pickingFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val ext = pickingFor ?: return@rememberLauncherForActivityResult
+        pickingFor = null
+        if (r.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        @Suppress("DEPRECATION")
+        val picked = r.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        // « Par défaut » = sonnerie du téléphone : on retire le choix plutôt que de figer l'URI par défaut.
+        onSetRingtone(ext, picked?.takeIf { it != Settings.System.DEFAULT_RINGTONE_URI }?.toString())
+    }
+    val pickTitle = stringResource(R.string.ringtone_for)
+    fun pickRingtone(ext: String) {
+        pickingFor = ext
+        picker.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, ringtones[ext]?.let(Uri::parse) ?: Settings.System.DEFAULT_RINGTONE_URI)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "$pickTitle $ext"))
+    }
     var editing by remember { mutableStateOf<Pair<QuickDialGroup, QuickDial?>?>(null) }
     var editGroup by remember { mutableStateOf<QuickDialGroup?>(null) }
     LazyVerticalGrid(
@@ -96,6 +129,11 @@ fun BlfScreen(
                 Column(Modifier.fillMaxWidth().padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(ext, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        // Note pleine (turquoise) = sonnerie personnalisée ; contour = sonnerie du téléphone.
+                        IconButton(onClick = { pickRingtone(ext) }, Modifier.size(32.dp)) {
+                            if (ext in ringtones) Icon(Icons.Filled.MusicNote, stringResource(R.string.ringtone), tint = Turquoise)
+                            else Icon(Icons.Outlined.MusicNote, stringResource(R.string.ringtone))
+                        }
                         Icon(Icons.Filled.Call, stringResource(R.string.call), tint = Turquoise)
                     }
                     Text(c?.entry?.callsign ?: "", color = Turquoise)

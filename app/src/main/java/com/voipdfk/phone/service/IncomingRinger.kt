@@ -6,6 +6,7 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -27,20 +28,25 @@ fun ringAction(ringerMode: Int, interruptionFilter: Int): RingAction = when {
 
 /**
  * Sonnerie d'appel entrant : une app d'appel « self-managed » doit sonner elle-même (Android ne le fait pas).
- * Sonnerie par défaut du téléphone en boucle, sur le flux sonnerie, et vibration.
+ * Sonnerie choisie pour l'appelant (onglet Contacts) ou celle du téléphone, en boucle, sur le flux sonnerie, et vibration.
  */
 class IncomingRinger(private val context: Context) {
     private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
 
-    fun start() {
+    /** [custom] : sonnerie choisie pour cet appelant ; null ou illisible → sonnerie du téléphone. */
+    fun start(custom: Uri? = null) {
         if (player != null || vibrator != null) return
         val audio = context.getSystemService(AudioManager::class.java)
         val filter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
             context.getSystemService(NotificationManager::class.java).currentInterruptionFilter
         else NotificationManager.INTERRUPTION_FILTER_ALL
         val action = ringAction(audio.ringerMode, filter)
-        if (action == RingAction.RING_AND_VIBRATE) play()
+        if (action == RingAction.RING_AND_VIBRATE) {
+            player = custom?.let(::play)
+                ?: play(RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
+                    ?: Settings.System.DEFAULT_RINGTONE_URI)
+        }
         if (action != RingAction.NONE) vibrate()
     }
 
@@ -51,10 +57,8 @@ class IncomingRinger(private val context: Context) {
         vibrator = null
     }
 
-    private fun play() {
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
-            ?: Settings.System.DEFAULT_RINGTONE_URI
-        player = try {
+    private fun play(uri: Uri): MediaPlayer? =
+        try {
             MediaPlayer().apply {
                 setAudioAttributes(ATTRS)
                 setDataSource(context, uri)
@@ -66,7 +70,6 @@ class IncomingRinger(private val context: Context) {
             Log.w(TAG, "Sonnerie impossible : ${e.javaClass.simpleName}")
             null
         }
-    }
 
     @Suppress("DEPRECATION")
     private fun vibrate() {

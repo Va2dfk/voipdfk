@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -37,6 +38,7 @@ import kotlinx.coroutines.launch
 class SipForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val ringer by lazy { IncomingRinger(this) }
+    private var ringtones: Map<String, String> = emptyMap()
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
 
@@ -53,6 +55,7 @@ class SipForegroundService : Service() {
             combine(c.session.state, c.session.extension, c.engine.currentCall) { s, e, call -> Triple(s, e, call) }
                 .collect { (state, ext, call) -> render(state, ext, call) }
         }
+        scope.launch { c.prefs.ringtones.collect { ringtones = it } }
         scope.launch {
             var last = 0
             c.engine.voicemail.collect { n ->
@@ -106,7 +109,8 @@ class SipForegroundService : Service() {
         // ID distinct par état : le passage à « sonnerie » est ainsi une nouvelle publication qui alerte (son, heads-up) sur CHANNEL_CALLS.
         val id = when { call == null || !live -> STATUS_ID; call.status == CallStatus.RINGING_IN -> RINGING_ID; else -> ONGOING_ID }
         promote(id, notification, inCall = live, withMic = inCall)
-        if (live && call?.status == CallStatus.RINGING_IN) ringer.start() else ringer.stop()
+        if (live && call?.status == CallStatus.RINGING_IN) ringer.start(ringtones[call.remoteNumber]?.let(Uri::parse))
+        else ringer.stop()
     }
 
     private fun promote(id: Int, notification: Notification, inCall: Boolean, withMic: Boolean) {

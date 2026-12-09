@@ -134,6 +134,8 @@ class DirectoryViewModel(private val c: AppContainer) : ViewModel() {
 
     fun toggleFavorite(ext: String) = viewModelScope.launch { c.prefs.toggleFavorite(ext) }
     fun setAlias(ext: String, alias: String?) = viewModelScope.launch { c.prefs.setAlias(ext, alias) }
+    val ringtones = state(c.prefs.ringtones, emptyMap())
+    fun setRingtone(ext: String, uri: String?) = viewModelScope.launch { c.prefs.setRingtone(ext, uri) }
     /** Ajoute, modifie ou supprime un numéro rapide (voir [QuickDials.replace]). */
     fun saveQuickDial(old: QuickDial?, new: QuickDial?) = viewModelScope.launch {
         c.prefs.setQuickDials(QuickDials.replace(c.prefs.quickDials.first(), old, new))

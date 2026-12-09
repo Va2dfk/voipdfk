@@ -89,6 +89,20 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    /** Sonnerie choisie par extension (URI de RingtoneManager) ; absente = sonnerie du téléphone. */
+    val ringtones: Flow<Map<String, String>> = store.data.map { p ->
+        val json = JSONObject(p[RINGTONES] ?: "{}")
+        json.keys().asSequence().associateWith { json.getString(it) }
+    }
+
+    suspend fun setRingtone(extension: String, uri: String?) {
+        store.edit {
+            val json = JSONObject(it[RINGTONES] ?: "{}")
+            if (uri.isNullOrBlank()) json.remove(extension) else json.put(extension, uri)
+            it[RINGTONES] = json.toString()
+        }
+    }
+
     // --- Numéros rapides (conférences, nodes AllStar, radio) : modifiables, défauts VOIPDFK sinon ---
     val quickDials: Flow<List<QuickDial>> =
         store.data.map { QuickDials.parseJson(it[QUICK_DIALS]) ?: QuickDials.defaults }
@@ -151,5 +165,6 @@ class PreferencesRepository(private val context: Context) {
         val DIRECTORY_TIME = longPreferencesKey("directory_time")
         val HISTORY = stringPreferencesKey("history")
         val QUICK_DIALS = stringPreferencesKey("quick_dials")
+        val RINGTONES = stringPreferencesKey("ringtones")
     }
 }
