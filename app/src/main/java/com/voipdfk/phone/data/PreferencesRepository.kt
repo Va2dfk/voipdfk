@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.voipdfk.phone.chat.Messages
+import com.voipdfk.phone.chat.TextMessage
 import com.voipdfk.phone.contacts.DirectoryParsers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -137,8 +139,22 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun clearHistory() = store.edit { it.remove(HISTORY) }
 
-    /** Efface aussi l'extension mémorisée et l'état de connexion (pas l'annuaire en cache). */
-    suspend fun clearUserData() = store.edit { it.remove(AUTO_CONNECT); it.remove(REMEMBER) }
+    // --- Messages texte (XMPP) ---
+    // shortcut: messages en JSON dans DataStore, plafonnés (Messages.capMessages) ; passer à Room si recherche requise.
+    val messages: Flow<List<TextMessage>> = store.data.map { Messages.fromJson(it[MESSAGES] ?: "[]") }
+
+    suspend fun updateMessages(transform: (List<TextMessage>) -> List<TextMessage>) {
+        store.edit { it[MESSAGES] = Messages.toJson(Messages.capMessages(transform(Messages.fromJson(it[MESSAGES] ?: "[]")))) }
+    }
+
+    /** Dernier stanza-id d'archive (MAM) reçu : point de départ du rattrapage. */
+    suspend fun lastMamId(): String? = store.data.first()[LAST_MAM_ID]
+    suspend fun setLastMamId(id: String) = store.edit { it[LAST_MAM_ID] = id }
+
+    /** Efface aussi l'extension mémorisée, l'état de connexion et les messages (pas l'annuaire en cache). */
+    suspend fun clearUserData() = store.edit {
+        it.remove(AUTO_CONNECT); it.remove(REMEMBER); it.remove(MESSAGES); it.remove(LAST_MAM_ID)
+    }
 
     private fun parseHistory(raw: String): List<HistoryEntry> = runCatching {
         val arr = JSONArray(raw)
@@ -166,5 +182,7 @@ class PreferencesRepository(private val context: Context) {
         val HISTORY = stringPreferencesKey("history")
         val QUICK_DIALS = stringPreferencesKey("quick_dials")
         val RINGTONES = stringPreferencesKey("ringtones")
+        val MESSAGES = stringPreferencesKey("messages")
+        val LAST_MAM_ID = stringPreferencesKey("chat_last_mam_id")
     }
 }

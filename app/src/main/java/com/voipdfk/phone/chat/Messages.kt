@@ -1,0 +1,92 @@
+package com.voipdfk.phone.chat
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.BreakIterator
+
+/** Un statut n'est jamais remplacé par un statut de rang inférieur (Lu > Livré > Échec > Envoyé). */
+enum class MsgStatus(val rank: Int) { SENDING(0), SENT(1), FAILED(2), DELIVERED(3), READ(4), RECEIVED(0) }
+
+/** [id] = origin-id (envoi) ou stanza-id/id du serveur (réception) : clé de déduplication. */
+data class TextMessage(
+    val id: String,
+    val peer: String,
+    val body: String,
+    val outgoing: Boolean,
+    val time: Long,
+    val status: MsgStatus,
+    val read: Boolean,
+)
+
+data class Conversation(val peer: String, val last: TextMessage, val unread: Int)
+
+/** Logique pure des messages texte (testée dans MessagesTest). */
+object Messages {
+    const val MAX_BODY = 4000
+    const val PER_PEER = 200
+    const val TOTAL = 2000
+
+    private val BIDI = Regex("[‪-‮⁦-⁩]")
+
+    /** Retire les contrôles (sauf \n) et les forçages bidi, coupe à [MAX_BODY] sans casser un émoji. */
+    fun cleanMessage(raw: String): String {
+        val s = raw.replace("\r\n", "\n").replace(BIDI, "")
+            .filter { it == '\n' || !Character.isISOControl(it) }.trim()
+        if (s.length <= MAX_BODY) return s
+        val bi = BreakIterator.getCharacterInstance().apply { setText(s) }
+        val end = if (bi.isBoundary(MAX_BODY)) MAX_BODY else bi.preceding(MAX_BODY)
+        return s.substring(0, end).trimEnd()
+    }
+
+    fun jidOf(ext: String, domain: String) = "$ext@$domain"
+
+    /** Extension d'un JID de [domain] ; null pour tout autre domaine ou une partie locale non numérique. */
+    fun extOf(jid: String, domain: String): String? {
+        val bare = jid.substringBefore('/')
+        val at = bare.indexOf('@')
+        if (at <= 0) return null
+        val local = bare.substring(0, at)
+        if (!bare.substring(at + 1).equals(domain, ignoreCase = true)) return null
+        return local.takeIf { l -> l.all { it in '0'..'9' } }
+    }
+
+    /** Fusion sans doublon ; le statut le plus avancé et l'état « lu » l'emportent. Trié par heure. */
+    fun merge(local: List<TextMessage>, incoming: List<TextMessage>): List<TextMessage> {
+        val byId = LinkedHashMap<String, TextMessage>()
+        for (m in local + incoming) {
+            val old = byId[m.id]
+            byId[m.id] = if (old == null) m else old.copy(
+                status = if (m.status.rank > old.status.rank) m.status else old.status,
+                read = old.read || m.read,
+            )
+        }
+        return byId.values.sortedBy { it.time }
+    }
+
+    /** Garde les plus récents : [perPeer] par conversation, puis [total] en tout. */
+    fun capMessages(list: List<TextMessage>, perPeer: Int = PER_PEER, total: Int = TOTAL): List<TextMessage> =
+        list.groupBy { it.peer }.values.flatMap { it.sortedBy { m -> m.time }.takeLast(perPeer) }
+            .sortedBy { it.time }.takeLast(total)
+
+    /** Conversations, la plus récente d'abord. */
+    fun conversations(list: List<TextMessage>): List<Conversation> =
+        list.groupBy { it.peer }.map { (peer, ms) ->
+            Conversation(peer, ms.maxBy { it.time }, ms.count { !it.outgoing && !it.read })
+        }.sortedByDescending { it.last.time }
+
+    fun unreadCount(list: List<TextMessage>) = list.count { !it.outgoing && !it.read }
+
+    fun toJson(list: List<TextMessage>): String = JSONArray(list.map {
+        JSONObject().put("i", it.id).put("p", it.peer).put("b", it.body).put("o", it.outgoing)
+            .put("t", it.time).put("s", it.status.name).put("r", it.read)
+    }).toString()
+
+    fun fromJson(raw: String): List<TextMessage> = runCatching {
+        val arr = JSONArray(raw)
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            TextMessage(o.getString("i"), o.getString("p"), o.getString("b"), o.getBoolean("o"),
+                o.getLong("t"), MsgStatus.valueOf(o.getString("s")), o.getBoolean("r"))
+        }
+    }.getOrDefault(emptyList())
+}
