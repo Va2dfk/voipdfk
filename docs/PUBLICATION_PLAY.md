@@ -40,3 +40,21 @@ Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-pl
 - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (réception des appels VoIP en veille).
 - Politique de confidentialité : https://voipdfk.com/confidentialite-android.php
 - **Licence PJSIP (GPLv2)** : voir `docs/PJSIP.md`, décision à prendre avant toute distribution publique.
+
+## Notes de version (« Quoi de neuf », 500 caractères max par langue)
+
+### 0.3.13
+
+`<fr-CA>`
+Nouveau : messages texte entre membres VOIPDFK (onglet Messages), avec accusés « Livré » et « Lu », et un bouton d'émojis.
+Pendant un appel, le nom du contact de l'annuaire s'affiche au lieu du seul numéro.
+Correctif : raccrocher un appel ne ferme plus l'application.
+Licence : GPLv2 ou ultérieure, code source sur GitHub.
+`</fr-CA>`
+
+`<en-US>`
+New: text messages between VOIPDFK members (Messages tab), with "Delivered" and "Read" receipts, and an emoji button.
+During a call, the contact's directory name is shown instead of the number alone.
+Fix: hanging up no longer closes the app.
+License: GPLv2 or later, source code on GitHub.
+`</en-US>`

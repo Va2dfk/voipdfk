@@ -42,6 +42,8 @@ _Dernière mise à jour : 2026-12-13_
   - **Non vérifié** : « Livré »/« Lu » reçus (Gajim n'en renvoie pas à 9090 ; à tester app ↔ app), Wi-Fi ↔ cellulaire, rattrapage MAM sans doublon, mauvais mot de passe (une seule tentative), blocage, S20+ (arrière-plan, Doze), émojis sur Android 8–9, R8 en release avec Smack au moment de l'exécution.
   - Serveur : certificat obtenu à la main (défi DNS chez No-IP), expire le 2027-03-13, renouvellement manuel. fail2ban pour le port 5222 pas encore configuré.
 - **Bouton d'émojis (0.3.13)** : bouton 🙂 à gauche du champ de message ; ouvre le sélecteur officiel `androidx.emoji2:emoji2-emojipicker` 1.7.0 sous le champ (catégories, récents), bascule avec le clavier, Retour le ferme ; l'émoji s'insère au curseur (`insertAtCursor`, testé, refusé au-delà de 4000 caractères). Corrige aussi la conversation qui ne défilait pas vers un message ajouté pendant son chargement. AAB Play 23,5 → 24,3 Mo. **Vérifié le 2026-12-13 sur émulateur (9090, API 36)** avec le vrai serveur : choix, insertion, envoi, affichage. Non vérifié : Android 7–9, S20+.
+- **Nom de l'appelant (0.3.13)** : les écrans d'appel (entrant, en cours) affichent l'alias ou le nom de l'annuaire au lieu du seul numéro (`callerName`, testé) ; sinon le nom envoyé par le serveur. La notification d'appel, Android Auto et le Bluetooth de la voiture gardent le nom du serveur. Non vérifié sur un vrai appel.
+- **Messages du mode démo séparés (0.3.13)** : propriétaire `demo:ext@domaine` (`Messages.ownerOf`, testé) ; passer du mode démo au mode réel efface les messages SIMULATION au lieu de les mêler aux vrais.
   - À faire hors app : page https://voipdfk.com/confidentialite-android.php (messages gardés 3 mois sur le serveur) ; formulaire Sécurité des données Google Play : « Messages dans l'app » collectés et transmis.
 - **Licence** : code source publié sous GPL (fichier `LICENSE`, dépôt public GitHub Va2dfk/voipdfk) depuis la 0.3.5 (2026-11-16), comme l'exige PJSIP. Depuis le 2026-12-13 : « GPLv2 ou ultérieure » (GPL-2.0-or-later), pour rester compatible avec Smack (Apache-2.0) ; PJSIP 2.17 est lui-même « version 2 ou ultérieure ».
 
@@ -54,7 +56,6 @@ _Dernière mise à jour : 2026-12-13_
 - **Endpoint JSON de l'annuaire** : proposé, il n'existe pas encore → `docs/API_ANNUAIRE.md`.
 - **Android Telecom / ConnectionService** (intégration au système d'appel, Bluetooth voiture), sonnerie dédiée, démarrage automatique au redémarrage du téléphone : à faire.
 - Audio réel, haut-parleur et Bluetooth (AudioManager / CallEndpoint) : Phase 3.
-- Le nom du contact n'est pas encore résolu depuis l'annuaire pendant un appel (seul le numéro est affiché).
 - Logo officiel : remplacé provisoirement par un logo typographique et une icône de combiné.
 
 ## Tests effectués

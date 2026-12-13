@@ -19,6 +19,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.runtime.LaunchedEffect
+import com.voipdfk.phone.chat.callerName
 import com.voipdfk.phone.chat.chatTitle
 import com.voipdfk.phone.ui.screens.ConversationScreen
 import com.voipdfk.phone.ui.screens.MessagesScreen
@@ -88,6 +89,7 @@ fun VoipDfkRoot(
     val extension by session.extension.collectAsStateWithLifecycle()
     val settings by session.settings.collectAsStateWithLifecycle()
     val call by phone.call.collectAsStateWithLifecycle()
+    val callContacts by directory.contacts.collectAsStateWithLifecycle()
     val update by session.update.collectAsStateWithLifecycle()
     update?.let { UpdateDialog(it, session::startUpdate, { session.installUpdate() }, session::dismissUpdate) }
     // Accessible connecté ou non ; un appel en cours passe toujours devant.
@@ -97,7 +99,7 @@ fun VoipDfkRoot(
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (session.isSimulated) SimulationBanner()
-            val current = call
+            val current = call?.let { it.copy(remoteName = callerName(it.remoteNumber, it.remoteName, callContacts)) }
             Box(Modifier.weight(1f)) {
             Column {
             when {

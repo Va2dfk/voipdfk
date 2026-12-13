@@ -2,6 +2,7 @@ package com.voipdfk.phone.sip
 
 import com.voipdfk.phone.BuildConfig
 import com.voipdfk.phone.chat.ChatClient
+import com.voipdfk.phone.chat.Messages
 import com.voipdfk.phone.data.PreferencesRepository
 import com.voipdfk.phone.security.CredentialStore
 import kotlinx.coroutines.CoroutineScope
@@ -73,7 +74,7 @@ class SessionManager(
             localError.value = null
             val xmppDomain = s.xmppDomainOverride.ifBlank { BuildConfig.XMPP_DOMAIN }
             val xmppPort = if (s.xmppPortOverride > 0) s.xmppPortOverride else BuildConfig.XMPP_PORT
-            prefs.claimMessages("$extension@$xmppDomain")
+            prefs.claimMessages(Messages.ownerOf(extension, xmppDomain, chat.isSimulated))
             val lastArchive = prefs.lastMamId()
             chat.disconnect()
             pendingChat = { chat.connect(extension, password, xmppDomain, xmppPort, lastArchive) }
