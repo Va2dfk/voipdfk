@@ -9,12 +9,14 @@ class UnavailableChatClient : ChatClient {
     override val isSimulated = false
     override val state = MutableStateFlow<ChatState>(ChatState.Disconnected)
     override val events = MutableSharedFlow<ChatEvent>()
+    override val typing = MutableStateFlow(emptySet<String>())
 
     override fun connect(ext: String, password: String, domain: String, port: Int, lastArchiveId: String?) {
         state.value = ChatState.Unavailable("no engine")
     }
     override fun disconnect() { state.value = ChatState.Disconnected }
     override fun send(to: String, body: String) = UUID.randomUUID().toString()
+    override fun sendTyping(to: String, composing: Boolean) = Unit
     override fun markRead(peer: String, lastId: String) = Unit
     override fun setActive(foreground: Boolean) = Unit
     override fun block(ext: String) = Unit

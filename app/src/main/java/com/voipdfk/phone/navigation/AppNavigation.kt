@@ -213,9 +213,12 @@ private fun MainTabs(
             composable("$CHAT/{peer}") { entry ->
                 val peer = entry.arguments?.getString("peer").orEmpty().filter { it.isDigit() }
                 val all by messages.messages.collectAsStateWithLifecycle()
+                val typing by messages.typing.collectAsStateWithLifecycle()
                 ConversationScreen(
                     chatTitle(peer, contacts), peer, all.filter { it.peer == peer }, chatState, messages.isSimulated,
+                    typing = peer in typing,
                     onSend = { messages.send(peer, it) },
+                    onTyping = { messages.setTyping(peer, it) },
                     onResend = messages::resend,
                     onCall = { dial(peer) },
                     onDelete = { messages.delete(peer); nav.popBackStack() },

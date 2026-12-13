@@ -28,11 +28,15 @@ interface ChatClient {
     val isSimulated: Boolean
     val state: StateFlow<ChatState>
     val events: SharedFlow<ChatEvent>
+    /** Postes en train d'écrire (XEP-0085). */
+    val typing: StateFlow<Set<String>>
 
     fun connect(ext: String, password: String, domain: String, port: Int, lastArchiveId: String? = null)
     fun disconnect()
     /** Envoie [body] (déjà nettoyé) au poste [to] ; renvoie l'id du message (origin-id). */
     fun send(to: String, body: String): String
+    /** Prévient [to] qu'on écrit ([composing]) ou qu'on a arrêté ; n'envoie que les changements. */
+    fun sendTyping(to: String, composing: Boolean)
     /** Marqueur « lu » (XEP-0333) jusqu'au message [lastId] du poste [peer]. */
     fun markRead(peer: String, lastId: String)
     /** Application au premier plan ou non (XEP-0352). */

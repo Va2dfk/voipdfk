@@ -26,6 +26,8 @@ import org.jivesoftware.smack.tcp.XMPPTCPConnection
 import org.jivesoftware.smack.tcp.XMPPTCPConnectionConfiguration
 import org.jivesoftware.smackx.blocking.BlockingCommandManager
 import org.jivesoftware.smackx.carbons.CarbonManager
+import org.jivesoftware.smackx.chatstates.ChatState as XmppChatState
+import org.jivesoftware.smackx.chatstates.packet.ChatStateExtension
 import org.jivesoftware.smackx.chat_markers.element.ChatMarkersElements
 import org.jivesoftware.smackx.csi.ClientStateIndicationManager
 import org.jivesoftware.smackx.delay.DelayInformationManager
@@ -51,6 +53,7 @@ class XmppChatClient(private val context: Context) : ChatClient {
     override val isSimulated = false
     override val state = MutableStateFlow<ChatState>(ChatState.Disconnected)
     override val events = MutableSharedFlow<ChatEvent>(extraBufferCapacity = 256)
+    override val typing = MutableStateFlow(emptySet<String>())
 
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private var conn: XMPPTCPConnection? = null
@@ -60,6 +63,10 @@ class XmppChatClient(private val context: Context) : ChatClient {
     private var foreground = true
     private var retryJob: Job? = null
     private var failures = 0
+    /** Postes à qui on a signalé « écrit » ; fil d'E/S seulement. */
+    private val composingTo = mutableSetOf<String>()
+    /** Sans « a arrêté » (réseau coupé), l'indicateur s'efface seul. */
+    private val typingExpiry = mutableMapOf<String, Job>()
 
     init {
         SmackConfiguration.DEBUG = false // le débogueur afficherait le flux XML, authentification SASL comprise
@@ -85,6 +92,10 @@ class XmppChatClient(private val context: Context) : ChatClient {
     }
 
     private fun close() {
+        composingTo.clear()
+        typingExpiry.values.forEach { it.cancel() }
+        typingExpiry.clear()
+        typing.value = emptySet()
         retryJob?.cancel()
         retryJob = null
         conn?.let { c -> runCatching { c.disconnect() } }
@@ -192,6 +203,8 @@ class XmppChatClient(private val context: Context) : ChatClient {
     }
 
     private fun onStanza(m: Message, archiveId: String?) {
+        val chatState = m.getExtension(ChatStateExtension::class.java)?.chatState?.name
+        Messages.typingOf(m.from?.toString(), chatState, m.body != null, me, domain)?.let { (peer, on) -> io.launch { setTyping(peer, on) } }
         val time = DelayInformationManager.getDelayTimestamp(m)?.time ?: System.currentTimeMillis()
         // stanza-id accepté seulement s'il est posé par notre propre archive (XEP-0359, attribut « by »).
         val serverId = archiveId ?: m.getExtensions(StanzaIdElement::class.java)
@@ -216,6 +229,7 @@ class XmppChatClient(private val context: Context) : ChatClient {
         val id = UUID.randomUUID().toString()
         val c = conn ?: return id.also { failLater(it) }
         io.launch {
+            composingTo -= to // le message lui-même met fin à « écrit » chez l'autre
             try {
                 val m = chatMessage(Messages.jidOf(to, domain), body, id)
                 if (c.isSmEnabled) c.addStanzaIdAcknowledgedListener(id) { events.tryEmit(ChatEvent.Status(id, MsgStatus.SENT)) }
@@ -227,6 +241,25 @@ class XmppChatClient(private val context: Context) : ChatClient {
             }
         }
         return id
+    }
+
+    private fun setTyping(peer: String, on: Boolean) {
+        typingExpiry.remove(peer)?.cancel()
+        if (on) typingExpiry[peer] = io.launch { delay(TYPING_TIMEOUT_MS); typingExpiry.remove(peer); typing.value -= peer }
+        typing.value = if (on) typing.value + peer else typing.value - peer
+    }
+
+    override fun sendTyping(to: String, composing: Boolean) {
+        io.launch {
+            val c = conn?.takeIf { it.isAuthenticated } ?: return@launch
+            if (composing == (to in composingTo)) return@launch
+            if (composing) composingTo += to else composingTo -= to
+            runCatching {
+                c.sendStanza(c.stanzaFactory.buildMessageStanza()
+                    .to(JidCreate.entityBareFrom(Messages.jidOf(to, domain))).ofType(Message.Type.chat)
+                    .addExtension(ChatStateExtension(if (composing) XmppChatState.composing else XmppChatState.paused)).build())
+            }
+        }
     }
 
     private fun failLater(id: String) { io.launch { events.tryEmit(ChatEvent.Status(id, MsgStatus.FAILED)) } }
@@ -284,6 +317,7 @@ class XmppChatClient(private val context: Context) : ChatClient {
         private const val TAG = "VoipDfkChat"
         private const val PAGE = 50
         private const val MAX_CATCH_UP = 500
+        private const val TYPING_TIMEOUT_MS = 30_000L
         // Références fortes : java.util.logging ne garde les loggers que faiblement.
         private val QUIET_LOGGERS: List<Logger> = listOf("org.jivesoftware", "org.jxmpp", "org.minidns").map { Logger.getLogger(it) }
     }

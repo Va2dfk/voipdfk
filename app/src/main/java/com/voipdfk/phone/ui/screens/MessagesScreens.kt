@@ -48,6 +48,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
@@ -87,6 +89,7 @@ import java.text.DateFormat
 
 /** Compteur visible seulement près de la limite. */
 private const val COUNTER_FROM = 3500
+private const val TYPING_PAUSE_MS = 5_000L
 
 /** Insère [s] au curseur (remplace la sélection) ; ignoré si le total dépasse [max]. */
 internal fun insertAtCursor(v: TextFieldValue, s: String, max: Int): TextFieldValue {
@@ -184,7 +187,9 @@ fun ConversationScreen(
     messages: List<TextMessage>,
     state: ChatState,
     simulated: Boolean,
+    typing: Boolean,
     onSend: (String) -> Unit,
+    onTyping: (Boolean) -> Unit,
     onResend: (TextMessage) -> Unit,
     onCall: () -> Unit,
     onDelete: () -> Unit,
@@ -199,6 +204,11 @@ fun ConversationScreen(
     }
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val text = field.text
+    // « écrit » à la frappe, « a arrêté » après TYPING_PAUSE_MS sans frappe, champ vidé ou écran quitté.
+    LaunchedEffect(text) {
+        if (text.isBlank()) onTyping(false) else { onTyping(true); delay(TYPING_PAUSE_MS); onTyping(false) }
+    }
+    DisposableEffect(peer) { onDispose { onTyping(false) } }
     var emojis by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     BackHandler(emojis) { emojis = false }
@@ -209,7 +219,8 @@ fun ConversationScreen(
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.privacy_back)) }
             Column(Modifier.weight(1f)) {
                 Text(title.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                title.detail?.let { Text(it, color = Turquoise, style = MaterialTheme.typography.bodySmall) }
+                if (typing) Text(stringResource(R.string.typing), color = Turquoise, style = MaterialTheme.typography.bodySmall)
+                else title.detail?.let { Text(it, color = Turquoise, style = MaterialTheme.typography.bodySmall) }
             }
             IconButton(onClick = onCall) { Icon(Icons.Filled.Call, stringResource(R.string.call), tint = Turquoise) }
             Box {

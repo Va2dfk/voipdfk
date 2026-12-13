@@ -160,7 +160,9 @@ class MessagesViewModel(private val c: AppContainer) : ViewModel() {
     /** Conversation demandée par une notification (consommée par la navigation). */
     val openRequest = c.messages.openRequest
 
+    val typing = c.chat.typing
     fun send(peer: String, text: String) = c.messages.send(peer, text)
+    fun setTyping(peer: String, composing: Boolean) = c.chat.sendTyping(peer, composing)
     fun resend(msg: TextMessage) = c.messages.resend(msg)
     fun setVisible(peer: String, visible: Boolean) =
         if (visible) c.messages.openConversation(peer) else c.messages.closeConversation(peer)
