@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
 
     /** Clic sur une notification de message : ouvrir la conversation (extension seulement, chiffres). */
     private fun openChatFrom(intent: Intent?) {
+        if (intent?.getStringExtra(MessageRecorder.EXTRA_TOKEN) != MessageRecorder.TOKEN) return
         val peer = intent?.getStringExtra(MessageRecorder.EXTRA_PEER)?.takeIf { p -> p.isNotEmpty() && p.all { it.isDigit() } } ?: return
         (application as VoipDfkApp).container.messages.openRequest.value = peer
     }

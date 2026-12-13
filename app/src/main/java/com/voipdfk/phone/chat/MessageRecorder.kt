@@ -167,10 +167,14 @@ class MessageRecorder(
         private const val NOTIFICATION_ID = 100
         /** Extra de MainActivity : conversation à ouvrir (clic sur la notification). */
         const val EXTRA_PEER = "com.voipdfk.phone.extra.CHAT_PEER"
+        const val EXTRA_TOKEN = "com.voipdfk.phone.extra.CHAT_TOKEN"
+        /** Jeton propre au processus : seule notre notification peut ouvrir une conversation (activité exportée). */
+        // shortcut: après la mort du processus, une ancienne notification ouvre l'app sans la conversation ; jeton persistant si gênant.
+        val TOKEN: String = java.util.UUID.randomUUID().toString()
 
         private fun openIntent(context: Context, peer: String): PendingIntent = PendingIntent.getActivity(
             context, peer.hashCode(),
-            Intent(context, MainActivity::class.java).putExtra(EXTRA_PEER, peer)
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_PEER, peer).putExtra(EXTRA_TOKEN, TOKEN)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
