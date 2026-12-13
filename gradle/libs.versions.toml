@@ -14,6 +14,9 @@ datastore = "1.1.7"
 materialIcons = "1.7.8"
 coreTelecom = "1.1.0"
 carApp = "1.7.0"
+# Dernière 4.4.x stable sur Maven Central (vérifié le 2026-12-13).
+smack = "4.4.8"
+emoji2 = "1.7.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -39,6 +42,9 @@ androidx-compose-material-icons-extended = { group = "androidx.compose.material"
 androidx-core-telecom = { group = "androidx.core", name = "core-telecom", version.ref = "coreTelecom" }
 androidx-car-app = { group = "androidx.car.app", name = "app", version.ref = "carApp" }
 
+smack-android-extensions = { group = "org.igniterealtime.smack", name = "smack-android-extensions", version.ref = "smack" }
+smack-tcp = { group = "org.igniterealtime.smack", name = "smack-tcp", version.ref = "smack" }
+smack-experimental = { group = "org.igniterealtime.smack", name = "smack-experimental", version.ref = "smack" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]

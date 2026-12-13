@@ -8,6 +8,7 @@ import android.os.Build
 import com.voipdfk.phone.chat.ChatClient
 import com.voipdfk.phone.chat.DemoChatClient
 import com.voipdfk.phone.chat.UnavailableChatClient
+import com.voipdfk.phone.chat.XmppChatClient
 import com.voipdfk.phone.telecom.TelecomBridge
 import com.voipdfk.phone.blf.BlfSubscriptionManager
 import com.voipdfk.phone.contacts.DirectoryRepository
@@ -49,6 +50,7 @@ class AppContainer(val app: Application) {
     /** Messages texte (XMPP) : même choix que le moteur SIP. */
     val chat: ChatClient = when {
         engine.isSimulated -> DemoChatClient(scope)
+        engine.isAvailable -> XmppChatClient(app)
         else -> UnavailableChatClient()
     }
 

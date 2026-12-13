@@ -90,3 +90,38 @@ object Messages {
         }
     }.getOrDefault(emptyList())
 }
+
+/** Champs utiles d'une stanza « message » XMPP, extraits par XmppChatClient (direct, carbon ou archive). */
+data class StanzaFields(
+    val from: String?,
+    val to: String?,
+    val body: String?,
+    val originId: String?,
+    /** stanza-id posé par le serveur (= id d'archive MAM). */
+    val stanzaId: String?,
+    val id: String?,
+    val receiptFor: String?,
+    val displayedFor: String?,
+    val isError: Boolean,
+    val time: Long,
+)
+
+/** Pur : stanza → événements. Rien pour un autre domaine, une partie locale non numérique ou un message vide. */
+fun stanzaToEvents(f: StanzaFields, me: String, domain: String): List<ChatEvent> {
+    if (f.isError) return listOfNotNull(f.id?.let { ChatEvent.Status(it, MsgStatus.FAILED) })
+    val fromExt = f.from?.let { Messages.extOf(it, domain) } ?: return emptyList()
+    val outgoing = fromExt == me
+    val peer = if (outgoing) f.to?.let { Messages.extOf(it, domain) } ?: return emptyList() else fromExt
+    val events = mutableListOf<ChatEvent>()
+    if (!outgoing) {
+        f.receiptFor?.let { events += ChatEvent.Status(it, MsgStatus.DELIVERED) }
+        f.displayedFor?.let { events += ChatEvent.Status(it, MsgStatus.READ) }
+    }
+    val body = f.body?.let { Messages.cleanMessage(it) }.orEmpty()
+    if (body.isNotEmpty()) {
+        val id = f.originId ?: f.stanzaId ?: f.id ?: "$peer-${f.time}-${body.hashCode()}"
+        events += ChatEvent.Received(TextMessage(id, peer, body, outgoing, f.time,
+            if (outgoing) MsgStatus.SENT else MsgStatus.RECEIVED, read = outgoing))
+    }
+    return events
+}

@@ -14,7 +14,8 @@ sealed interface ChatState {
 }
 
 sealed interface ChatEvent {
-    data class Received(val msg: TextMessage) : ChatEvent
+    /** [archiveId] = stanza-id du serveur, nouveau point de départ du rattrapage MAM. */
+    data class Received(val msg: TextMessage, val archiveId: String? = null) : ChatEvent
     data class Status(val id: String, val status: MsgStatus) : ChatEvent
     /** Rattrapage de l'archive serveur (MAM) ; [lastArchiveId] = point de départ du prochain rattrapage. */
     data class History(val list: List<TextMessage>, val lastArchiveId: String?) : ChatEvent
