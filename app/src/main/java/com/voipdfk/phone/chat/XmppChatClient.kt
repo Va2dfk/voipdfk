@@ -20,6 +20,7 @@ import org.jivesoftware.smack.XMPPConnection
 import org.jivesoftware.smack.android.AndroidSmackInitializer
 import org.jivesoftware.smack.filter.StanzaTypeFilter
 import org.jivesoftware.smack.packet.Message
+import org.jivesoftware.smack.packet.StanzaBuilder
 import org.jivesoftware.smack.sasl.SASLErrorException
 import org.jivesoftware.smack.tcp.XMPPTCPConnection
 import org.jivesoftware.smack.tcp.XMPPTCPConnectionConfiguration
@@ -212,16 +213,13 @@ class XmppChatClient(private val context: Context) : ChatClient {
     )
 
     override fun send(to: String, body: String): String {
-        val c = conn
-        val builder = c?.stanzaFactory?.buildMessageStanza() ?: return UUID.randomUUID().toString().also { failLater(it) }
-        val id = builder.stanzaId
+        val id = UUID.randomUUID().toString()
+        val c = conn ?: return id.also { failLater(it) }
         io.launch {
             try {
-                builder.to(JidCreate.entityBareFrom(Messages.jidOf(to, domain))).ofType(Message.Type.chat).setBody(body)
-                    .addExtension(OriginIdElement(id)).addExtension(ChatMarkersElements.MarkableExtension.INSTANCE)
-                DeliveryReceiptRequest.addTo(builder)
+                val m = chatMessage(Messages.jidOf(to, domain), body, id)
                 if (c.isSmEnabled) c.addStanzaIdAcknowledgedListener(id) { events.tryEmit(ChatEvent.Status(id, MsgStatus.SENT)) }
-                c.sendStanza(builder.build())
+                c.sendStanza(m)
                 if (!c.isSmEnabled) events.tryEmit(ChatEvent.Status(id, MsgStatus.SENT))
             } catch (e: Exception) {
                 Log.w(TAG, "XMPP : envoi impossible (${e.javaClass.simpleName})")
@@ -273,11 +271,20 @@ class XmppChatClient(private val context: Context) : ChatClient {
         }
     }
 
-    private companion object {
-        const val TAG = "VoipDfkChat"
-        const val PAGE = 50
-        const val MAX_CATCH_UP = 500
+    companion object {
+        /** Message 1:1 : id de stanza = origin-id = id renvoyé par send(), marquable, accusé demandé. */
+        internal fun chatMessage(toJid: String, body: String, id: String): Message {
+            val builder = StanzaBuilder.buildMessage(id)
+                .to(JidCreate.entityBareFrom(toJid)).ofType(Message.Type.chat).setBody(body)
+                .addExtension(OriginIdElement(id)).addExtension(ChatMarkersElements.MarkableExtension.INSTANCE)
+            DeliveryReceiptRequest.addTo(builder)
+            return builder.build()
+        }
+
+        private const val TAG = "VoipDfkChat"
+        private const val PAGE = 50
+        private const val MAX_CATCH_UP = 500
         // Références fortes : java.util.logging ne garde les loggers que faiblement.
-        val QUIET_LOGGERS: List<Logger> = listOf("org.jivesoftware", "org.jxmpp", "org.minidns").map { Logger.getLogger(it) }
+        private val QUIET_LOGGERS: List<Logger> = listOf("org.jivesoftware", "org.jxmpp", "org.minidns").map { Logger.getLogger(it) }
     }
 }
