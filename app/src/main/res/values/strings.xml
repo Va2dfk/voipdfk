@@ -209,6 +209,8 @@
     <string name="message_hint">Message</string>
     <string name="send">Envoyer</string>
     <string name="write_message">Écrire un message</string>
+    <string name="emojis">Émojis</string>
+    <string name="keyboard">Clavier</string>
     <string name="status_sending">Envoi…</string>
     <string name="status_sent">Envoyé</string>
     <string name="status_delivered">Livré</string>
