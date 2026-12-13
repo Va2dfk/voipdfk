@@ -18,8 +18,8 @@ android {
         minSdk = 24
         targetSdk = 37
         // Incrémenter versionCode à chaque APK publié : c'est lui que compare la vérification de mise à jour.
-        versionCode = 18
-        versionName = "0.3.13"
+        versionCode = 19
+        versionName = "0.3.14"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -121,6 +121,8 @@ dependencies {
     implementation(libs.smack.experimental)
     // Police d'émojis intégrée (Android 7–11 n'affichent pas les émojis récents) ; aucun téléchargement.
     implementation(libs.androidx.emoji2.bundled)
+    // Sélecteur d'émojis de la conversation (même famille que la police intégrée).
+    implementation(libs.androidx.emoji2.emojipicker)
     testImplementation(libs.junit)
     testImplementation(libs.org.json) // org.json réel pour les tests JVM (android.jar n'a que des stubs)
     androidTestImplementation(platform(libs.androidx.compose.bom))

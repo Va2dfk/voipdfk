@@ -1,5 +1,13 @@
 package com.voipdfk.phone.ui.screens
 
+import androidx.compose.foundation.layout.height
+import androidx.emoji2.emojipicker.EmojiPickerView
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.activity.compose.BackHandler
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +48,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +58,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +87,14 @@ import java.text.DateFormat
 
 /** Compteur visible seulement près de la limite. */
 private const val COUNTER_FROM = 3500
+
+/** Insère [s] au curseur (remplace la sélection) ; ignoré si le total dépasse [max]. */
+internal fun insertAtCursor(v: TextFieldValue, s: String, max: Int): TextFieldValue {
+    val start = minOf(v.selection.start, v.selection.end)
+    val end = maxOf(v.selection.start, v.selection.end)
+    val text = v.text.substring(0, start) + s + v.text.substring(end)
+    return if (text.length > max) v else TextFieldValue(text, TextRange(start + s.length))
+}
 
 /** « SIMULATION » en démo ; sinon l'état de la messagerie quand elle n'est pas connectée. */
 @Composable
@@ -177,7 +197,11 @@ fun ConversationScreen(
         onVisible(true)
         onPauseOrDispose { onVisible(false) }
     }
-    var text by rememberSaveable { mutableStateOf("") }
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    val text = field.text
+    var emojis by rememberSaveable { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    BackHandler(emojis) { emojis = false }
     var menu by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().consumeWindowInsets(WindowInsets.navigationBars).imePadding()) {
@@ -197,16 +221,30 @@ fun ConversationScreen(
             }
         }
         ChatBanner(state, simulated)
+        // LazyColumn garde sa position sur l'ancien premier élément : sans ça, un message ajouté
+        // (envoyé, reçu ou rattrapé au chargement) reste caché sous le bord de l'écran.
+        val listState = rememberLazyListState()
+        val newest = messages.lastOrNull()?.id
+        LaunchedEffect(newest) { if (newest != null) listState.scrollToItem(0) }
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
+            state = listState,
             reverseLayout = true,
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
         ) {
             items(messages.asReversed(), key = { it.id }) { m -> Bubble(m, onResend) }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Bouton émojis ↔ clavier : un seul des deux panneaux ouvert à la fois.
+            IconButton(onClick = {
+                if (emojis) { emojis = false; keyboard?.show() } else { keyboard?.hide(); emojis = true }
+            }) {
+                if (emojis) Icon(Icons.Filled.Keyboard, stringResource(R.string.keyboard))
+                else Icon(Icons.Outlined.EmojiEmotions, stringResource(R.string.emojis))
+            }
             OutlinedTextField(
-                text, { text = it.take(Messages.MAX_BODY) }, Modifier.weight(1f),
+                field, { field = if (it.text.length > Messages.MAX_BODY) field else it },
+                Modifier.weight(1f).onFocusChanged { if (it.isFocused) emojis = false },
                 placeholder = { Text(stringResource(R.string.write_message)) },
                 label = { Text(stringResource(R.string.message_hint)) },
                 maxLines = 5,
@@ -215,10 +253,18 @@ fun ConversationScreen(
                 } else null,
             )
             val canSend = text.isNotBlank() && state == ChatState.Connected
-            IconButton(onClick = { onSend(text); text = "" }, enabled = canSend) {
+            IconButton(onClick = { onSend(text); field = TextFieldValue("") }, enabled = canSend) {
                 Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), tint = if (canSend) Turquoise else MutedText)
             }
         }
+        if (emojis) AndroidView(
+            factory = { ctx ->
+                EmojiPickerView(ctx).apply {
+                    setOnEmojiPickedListener { field = insertAtCursor(field, it.emoji, Messages.MAX_BODY) }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(300.dp),
+        )
     }
     if (confirmBlock) AlertDialog(
         onDismissRequest = { confirmBlock = false },
