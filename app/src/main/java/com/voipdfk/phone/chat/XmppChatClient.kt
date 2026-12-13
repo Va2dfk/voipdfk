@@ -146,7 +146,7 @@ class XmppChatClient(private val context: Context) : ChatClient {
         retryJob = io.launch { delay(wait); attempt() }
     }
 
-    private fun onLoggedIn(resumed: Boolean) {
+    private suspend fun onLoggedIn(resumed: Boolean) {
         val c = conn ?: return
         failures = 0
         state.value = ChatState.Connected
@@ -158,21 +158,25 @@ class XmppChatClient(private val context: Context) : ChatClient {
     }
 
     /** Rattrapage MAM depuis le dernier id connu (sinon la dernière page) : pages de 50, au plus 500. */
-    private fun catchUp(c: XMPPTCPConnection) {
+    private suspend fun catchUp(c: XMPPTCPConnection) {
+        // Premier rattrapage sur cet appareil : l'historique est déjà vu ailleurs, pas de notification.
+        val initial = lastArchiveId == null
+        val history = mutableListOf<TextMessage>()
+        val statuses = mutableListOf<ChatEvent>()
         runCatching {
             val args = MamManager.MamQueryArgs.builder().setResultPageSizeTo(PAGE).apply {
                 val last = lastArchiveId
                 if (last != null) afterUid(last) else queryLastPage()
             }.build()
             val query = MamManager.getInstanceFor(c).queryArchive(args)
-            val history = mutableListOf<TextMessage>()
             var fetched = 0
             while (true) {
                 for (r in query.mamResultExtensions) {
                     val fwd = r.forwarded
                     val time = fwd.delayInformation?.stamp?.time ?: System.currentTimeMillis()
                     for (e in stanzaToEvents(fields(fwd.forwardedStanza, time, r.id), me, domain)) {
-                        if (e is ChatEvent.Received) history += e.msg else events.tryEmit(e)
+                        if (e is ChatEvent.Received) history += if (initial) e.msg.copy(read = true) else e.msg
+                        else statuses += e
                     }
                     lastArchiveId = r.id
                 }
@@ -180,8 +184,10 @@ class XmppChatClient(private val context: Context) : ChatClient {
                 if (query.isComplete || fetched >= MAX_CATCH_UP) break
                 query.pageNext(PAGE)
             }
-            events.tryEmit(ChatEvent.History(history, lastArchiveId))
         }.onFailure { Log.w(TAG, "XMPP : rattrapage MAM impossible (${it.javaClass.simpleName})") }
+        // Messages d'abord, puis leurs accusés ; emit attend l'enregistreur (pas de perte au-delà du tampon).
+        if (history.isNotEmpty() || statuses.isNotEmpty()) events.emit(ChatEvent.History(history, lastArchiveId))
+        statuses.forEach { events.emit(it) }
     }
 
     private fun onStanza(m: Message, archiveId: String?) {
