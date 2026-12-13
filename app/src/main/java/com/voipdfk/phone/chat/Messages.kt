@@ -27,6 +27,11 @@ object Messages {
     const val PER_PEER = 200
     const val TOTAL = 2000
 
+    /** Propriétaire des messages stockés : un autre propriétaire efface la liste.
+     *  Le mode démo a le sien, pour que ses messages SIMULATION ne se mêlent jamais aux vrais. */
+    fun ownerOf(ext: String, domain: String, simulated: Boolean): String =
+        if (simulated) "demo:$ext@$domain" else "$ext@$domain"
+
     private val BIDI = Regex("[‪-‮⁦-⁩]")
 
     /** Retire les contrôles (sauf \n) et les forçages bidi, coupe à [MAX_BODY] sans casser un émoji. */
@@ -137,6 +142,10 @@ fun stanzaToEvents(f: StanzaFields, me: String, domain: String): List<ChatEvent>
 data class ChatTitle(val name: String, val detail: String?)
 
 /** Pur : depuis l'annuaire (alias local prioritaire), jamais depuis un nom envoyé par l'autre client. */
+/** Nom affiché pendant un appel : alias ou nom de l'annuaire, sinon celui envoyé par le serveur. */
+fun callerName(number: String, remoteName: String?, contacts: List<Contact>): String? =
+    contacts.firstOrNull { it.entry.extension == number }?.displayName?.ifBlank { null } ?: remoteName
+
 fun chatTitle(ext: String, contacts: List<Contact>): ChatTitle {
     val c = contacts.firstOrNull { it.entry.extension == ext } ?: return ChatTitle(ext, null)
     val detail = listOf(c.entry.callsign, ext).filter { it.isNotBlank() }.joinToString(" · ")
