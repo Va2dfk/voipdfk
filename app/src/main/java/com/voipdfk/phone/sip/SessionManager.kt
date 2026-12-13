@@ -1,6 +1,7 @@
 package com.voipdfk.phone.sip
 
 import com.voipdfk.phone.BuildConfig
+import com.voipdfk.phone.chat.ChatClient
 import com.voipdfk.phone.data.PreferencesRepository
 import com.voipdfk.phone.security.CredentialStore
 import kotlinx.coroutines.CoroutineScope
@@ -14,10 +15,21 @@ import kotlinx.coroutines.launch
 /** Orchestration connexion / connexion automatique / déconnexion. */
 class SessionManager(
     private val engine: SipEngine,
+    private val chat: ChatClient,
     private val prefs: PreferencesRepository,
     private val credentials: CredentialStore,
     private val scope: CoroutineScope,
 ) {
+    /** Identifiants du chat gardés en mémoire jusqu'au premier enregistrement SIP réussi. */
+    private var pendingChat: (() -> Unit)? = null
+
+    init {
+        // Le chat suit le SIP : connecté après le premier « Registered », jamais l'inverse.
+        scope.launch {
+            engine.registration.collect { if (it == RegistrationState.Registered) pendingChat?.also { pendingChat = null }?.invoke() }
+        }
+    }
+
     private val localError = MutableStateFlow<RegistrationState?>(null)
     private val _extension = MutableStateFlow<String?>(null)
     val extension: StateFlow<String?> = _extension
@@ -59,6 +71,11 @@ class SessionManager(
                 return@launch
             }
             localError.value = null
+            val xmppDomain = s.xmppDomainOverride.ifBlank { BuildConfig.XMPP_DOMAIN }
+            val xmppPort = if (s.xmppPortOverride > 0) s.xmppPortOverride else BuildConfig.XMPP_PORT
+            val lastArchive = prefs.lastMamId()
+            chat.disconnect()
+            pendingChat = { chat.connect(extension, password, xmppDomain, xmppPort, lastArchive) }
             engine.register(SipAccount(extension, password, domain, port, BuildConfig.SIP_TRANSPORT))
         }
     }
@@ -66,6 +83,8 @@ class SessionManager(
     // La préférence « Connexion automatique » n'est modifiée que par l'utilisateur (Paramètres).
     fun disconnect() {
         localError.value = null
+        pendingChat = null
+        chat.disconnect()
         engine.unregister()
     }
 

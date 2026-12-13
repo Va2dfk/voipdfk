@@ -53,6 +53,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // XEP-0352 : le serveur retient les stanzas non urgentes tant que l'app est en arrière-plan.
+    override fun onStart() { super.onStart(); (application as VoipDfkApp).container.chat.setActive(true) }
+    override fun onStop() { (application as VoipDfkApp).container.chat.setActive(false); super.onStop() }
+
     private fun showOverLockScreen(on: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(on)

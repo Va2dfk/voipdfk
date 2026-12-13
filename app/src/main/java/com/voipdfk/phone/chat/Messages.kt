@@ -1,5 +1,6 @@
 package com.voipdfk.phone.chat
 
+import com.voipdfk.phone.data.Contact
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.BreakIterator
@@ -108,20 +109,36 @@ data class StanzaFields(
 
 /** Pur : stanza → événements. Rien pour un autre domaine, une partie locale non numérique ou un message vide. */
 fun stanzaToEvents(f: StanzaFields, me: String, domain: String): List<ChatEvent> {
-    if (f.isError) return listOfNotNull(f.id?.let { ChatEvent.Status(it, MsgStatus.FAILED) })
+    if (f.isError) {
+        val from = f.from ?: return emptyList()
+        val peer = Messages.extOf(from, domain)
+        if (peer == null && !from.substringBefore('/').equals(domain, ignoreCase = true)) return emptyList()
+        return listOfNotNull(f.id?.let { ChatEvent.Status(it, MsgStatus.FAILED, peer) })
+    }
     val fromExt = f.from?.let { Messages.extOf(it, domain) } ?: return emptyList()
     val outgoing = fromExt == me
     val peer = if (outgoing) f.to?.let { Messages.extOf(it, domain) } ?: return emptyList() else fromExt
     val events = mutableListOf<ChatEvent>()
     if (!outgoing) {
-        f.receiptFor?.let { events += ChatEvent.Status(it, MsgStatus.DELIVERED) }
-        f.displayedFor?.let { events += ChatEvent.Status(it, MsgStatus.READ) }
+        f.receiptFor?.let { events += ChatEvent.Status(it, MsgStatus.DELIVERED, fromExt) }
+        f.displayedFor?.let { events += ChatEvent.Status(it, MsgStatus.READ, fromExt) }
     }
     val body = f.body?.let { Messages.cleanMessage(it) }.orEmpty()
     if (body.isNotEmpty()) {
         val id = f.originId ?: f.stanzaId ?: f.id ?: "$peer-${f.time}-${body.hashCode()}"
-        events += ChatEvent.Received(TextMessage(id, peer, body, outgoing, f.time,
+        // Horodatage <delay> fourni par l'expéditeur : jamais dans le futur.
+        events += ChatEvent.Received(TextMessage(id, peer, body, outgoing, minOf(f.time, System.currentTimeMillis()),
             if (outgoing) MsgStatus.SENT else MsgStatus.RECEIVED, read = outgoing))
     }
     return events
+}
+
+/** Identité affichée d'un poste : ligne 1 [name], ligne 2 [detail] (« indicatif · extension »). */
+data class ChatTitle(val name: String, val detail: String?)
+
+/** Pur : depuis l'annuaire (alias local prioritaire), jamais depuis un nom envoyé par l'autre client. */
+fun chatTitle(ext: String, contacts: List<Contact>): ChatTitle {
+    val c = contacts.firstOrNull { it.entry.extension == ext } ?: return ChatTitle(ext, null)
+    val detail = listOf(c.entry.callsign, ext).filter { it.isNotBlank() }.joinToString(" · ")
+    return ChatTitle(c.displayName.ifBlank { ext }, detail)
 }

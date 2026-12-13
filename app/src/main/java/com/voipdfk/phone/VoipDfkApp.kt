@@ -7,6 +7,7 @@ import android.net.Network
 import android.os.Build
 import com.voipdfk.phone.chat.ChatClient
 import com.voipdfk.phone.chat.DemoChatClient
+import com.voipdfk.phone.chat.MessageRecorder
 import com.voipdfk.phone.chat.UnavailableChatClient
 import com.voipdfk.phone.chat.XmppChatClient
 import com.voipdfk.phone.telecom.TelecomBridge
@@ -54,13 +55,14 @@ class AppContainer(val app: Application) {
         else -> UnavailableChatClient()
     }
 
-    val session = SessionManager(engine, prefs, credentials, scope)
+    val session = SessionManager(engine, chat, prefs, credentials, scope)
     val directory = DirectoryRepository(prefs)
     /** Annuaire enrichi des alias, favoris et BLF (onglet Contacts et écran d'auto). */
     val contacts: Flow<List<Contact>> =
         combine(directory.cached, prefs.aliases, prefs.favorites, prefs.blfExtensions) { dir, al, fav, blf ->
             dir.first.map { Contact(it, al[it.extension], it.extension in fav, it.extension in blf) }
         }
+    val messages = MessageRecorder(app, chat, prefs, contacts, scope)
     /** Appels visibles par Android Auto, montres et casques (Android 8+). */
     val telecom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) TelecomBridge(app, engine, scope) else null
 
@@ -68,6 +70,7 @@ class AppContainer(val app: Application) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) telecom?.start()
         BlfSubscriptionManager(engine, prefs.blfExtensions, scope).start()
         CallHistoryRecorder(engine, prefs, scope).start()
+        messages.start()
         session.autoConnectIfEnabled()
         watchNetwork(app)
         keepAliveInBackground(app)
@@ -89,13 +92,13 @@ class AppContainer(val app: Application) {
         }
     }
 
-    /** Wi-Fi ↔ cellulaire : demander au moteur de ré-enregistrer sur la nouvelle interface. */
+    /** Wi-Fi ↔ cellulaire : demander au moteur et au chat de reprendre sur la nouvelle interface. */
     private fun watchNetwork(app: Application) {
         val cm = app.getSystemService(ConnectivityManager::class.java)
         var first = true
         cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                if (first) first = false else engine.onNetworkChanged()
+                if (first) first = false else { engine.onNetworkChanged(); chat.onNetworkChanged() }
             }
         })
     }

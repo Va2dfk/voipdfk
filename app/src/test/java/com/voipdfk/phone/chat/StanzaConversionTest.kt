@@ -30,15 +30,24 @@ class StanzaConversionTest {
     }
 
     @Test fun receipt_and_displayed_markers() {
-        assertEquals(listOf(ChatEvent.Status("o1", MsgStatus.DELIVERED)),
+        assertEquals(listOf(ChatEvent.Status("o1", MsgStatus.DELIVERED, "1001")),
             stanzaToEvents(f("1001@$d/x", receipt = "o1"), "9090", d))
-        assertEquals(listOf(ChatEvent.Status("o1", MsgStatus.READ)),
+        assertEquals(listOf(ChatEvent.Status("o1", MsgStatus.READ, "1001")),
             stanzaToEvents(f("1001@$d/x", displayed = "o1"), "9090", d))
     }
 
-    @Test fun error_marks_failed() =
-        assertEquals(listOf(ChatEvent.Status("o9", MsgStatus.FAILED)),
+    @Test fun error_marks_failed_for_that_peer_only() {
+        assertEquals(listOf(ChatEvent.Status("o9", MsgStatus.FAILED, "1234")),
             stanzaToEvents(f("1234@$d", id = "o9", error = true), "9090", d))
+        assertEquals(listOf(ChatEvent.Status("o9", MsgStatus.FAILED, null)), // erreur du serveur lui-même
+            stanzaToEvents(f(d, id = "o9", error = true), "9090", d))
+        assertEquals(emptyList<ChatEvent>(), stanzaToEvents(f("1234@evil.example", id = "o9", error = true), "9090", d))
+    }
+
+    @Test fun future_timestamp_is_clamped() {
+        val m = (stanzaToEvents(f("1001@$d", body = "a").copy(time = Long.MAX_VALUE), "9090", d).single() as ChatEvent.Received).msg
+        assertTrue(m.time <= System.currentTimeMillis())
+    }
 
     @Test fun ignores_foreign_domain_non_numeric_and_empty() {
         assertEquals(emptyList<ChatEvent>(), stanzaToEvents(f("1001@evil.example", body = "spam"), "9090", d))

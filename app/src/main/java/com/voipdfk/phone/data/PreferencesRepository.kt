@@ -27,6 +27,8 @@ data class UserSettings(
     val demoMode: Boolean = false,
     val sipDomainOverride: String = "",
     val sipPortOverride: Int = 0,
+    val xmppDomainOverride: String = "",
+    val xmppPortOverride: Int = 0,
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -40,6 +42,8 @@ class PreferencesRepository(private val context: Context) {
             demoMode = it[DEMO] ?: false,
             sipDomainOverride = it[DOMAIN_OVERRIDE] ?: "",
             sipPortOverride = it[PORT_OVERRIDE] ?: 0,
+            xmppDomainOverride = it[XMPP_DOMAIN_OVERRIDE] ?: "",
+            xmppPortOverride = it[XMPP_PORT_OVERRIDE] ?: 0,
         )
     }
 
@@ -50,6 +54,7 @@ class PreferencesRepository(private val context: Context) {
             val s = transform(UserSettings(
                 it[REMEMBER] ?: true, it[AUTO_CONNECT] ?: true, it[NOTIFICATIONS] ?: true,
                 it[DEMO] ?: false, it[DOMAIN_OVERRIDE] ?: "", it[PORT_OVERRIDE] ?: 0,
+                it[XMPP_DOMAIN_OVERRIDE] ?: "", it[XMPP_PORT_OVERRIDE] ?: 0,
             ))
             it[REMEMBER] = s.rememberCredentials
             it[AUTO_CONNECT] = s.autoConnect
@@ -57,6 +62,8 @@ class PreferencesRepository(private val context: Context) {
             it[DEMO] = s.demoMode
             it[DOMAIN_OVERRIDE] = s.sipDomainOverride
             it[PORT_OVERRIDE] = s.sipPortOverride
+            it[XMPP_DOMAIN_OVERRIDE] = s.xmppDomainOverride
+            it[XMPP_PORT_OVERRIDE] = s.xmppPortOverride
         }
     }
 
@@ -182,6 +189,8 @@ class PreferencesRepository(private val context: Context) {
         val HISTORY = stringPreferencesKey("history")
         val QUICK_DIALS = stringPreferencesKey("quick_dials")
         val RINGTONES = stringPreferencesKey("ringtones")
+        val XMPP_DOMAIN_OVERRIDE = stringPreferencesKey("xmpp_domain_override")
+        val XMPP_PORT_OVERRIDE = intPreferencesKey("xmpp_port_override")
         val MESSAGES = stringPreferencesKey("messages")
         val LAST_MAM_ID = stringPreferencesKey("chat_last_mam_id")
     }

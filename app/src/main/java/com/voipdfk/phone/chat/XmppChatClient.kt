@@ -186,7 +186,9 @@ class XmppChatClient(private val context: Context) : ChatClient {
 
     private fun onStanza(m: Message, archiveId: String?) {
         val time = DelayInformationManager.getDelayTimestamp(m)?.time ?: System.currentTimeMillis()
-        val serverId = archiveId ?: StanzaIdElement.getStanzaId(m)?.id
+        // stanza-id accepté seulement s'il est posé par notre propre archive (XEP-0359, attribut « by »).
+        val serverId = archiveId ?: m.getExtensions(StanzaIdElement::class.java)
+            .firstOrNull { it.by.equals(Messages.jidOf(me, domain), ignoreCase = true) }?.id
         for (e in stanzaToEvents(fields(m, time, serverId), me, domain)) {
             if (e is ChatEvent.Received && serverId != null) {
                 lastArchiveId = serverId
