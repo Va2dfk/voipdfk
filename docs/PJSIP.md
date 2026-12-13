@@ -60,7 +60,9 @@ Répéter pour `armeabi-v7a` et `x86_64` (émulateur). Récupérer :
 
 PJSIP est sous **GPLv2** (ou licence commerciale Teluu). Distribuer un APK lié à PJSIP impose
 de publier le code source complet de l'application sous GPLv2 compatible, ou d'acheter une
-licence commerciale. Décision à prendre par VOIPDFK **avant** toute distribution publique.
+licence commerciale. **Décision (2026-11-16, version 0.3.5)** : code source de l'application publié sous
+GPLv2 (fichier `LICENSE`, dépôt public https://github.com/Va2dfk/voipdfk). Chaque version distribuée
+(Google Play) doit avoir son code source correspondant publié dans ce dépôt.
 
 ## Sécurité du transport
 

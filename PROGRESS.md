@@ -31,7 +31,7 @@ _Dernière mise à jour : 2026-12-13_
 
 - **v0.3.2** : Raccrocher libère l'écran et l'audio immédiatement, sans attendre la réponse du serveur au BYE (retour testeur : en boîte vocale il fallait attendre ou faire « * »). **À confirmer sur le vrai serveur.** Si le serveur ne reçoit jamais le BYE, la cause est côté serveur (adresse Contact/NAT d'Asterisk), à vérifier dans ses journaux. Tablettes : clavier, écran d'appel et connexion bornés en largeur et centrés. Vérifié sur émulateur en 2560×1600 paysage (format Galaxy Tab S4), mode démo.
 - **Signature officielle (v0.3.6)** : l'APK du site est désormais la version release (non débogable, optimisée) signée avec la clé VOIPDFK (`voipdfk-upload.jks`, hors projet, SHA-256 du certificat aba251c4…c091d0). Changement de clé : les testeurs doivent désinstaller une fois. Google Play mis de côté (décision de l'administrateur, 2026-11-16). Vérifié sur émulateur : installation et lancement.
-- **Google Play (v0.3.5)** : type de build `play` (`bundlePlay`) sans auto-mise à jour ni `REQUEST_INSTALL_PACKAGES` ; signature lue hors projet (`docs/PUBLICATION_PLAY.md`). AAB signé avec la clé d'importation (CN=VOIPDFK, créée le 2026-11-16 dans Android Studio, hors projet) : `app/play/app-play.aab`. Licence PJSIP (GPLv2) à trancher avant publication.
+- **Google Play (v0.3.5)** : type de build `play` (`bundlePlay`) sans auto-mise à jour ni `REQUEST_INSTALL_PACKAGES` ; signature lue hors projet (`docs/PUBLICATION_PLAY.md`). AAB signé avec la clé d'importation (CN=VOIPDFK, créée le 2026-11-16 dans Android Studio, hors projet) : `app/play/app-play.aab`. Licence : GPLv2 retenue (voir plus bas).
 - **Politique de confidentialité intégrée (v0.3.5)** : écran `ui/screens/PrivacyScreen` avec un résumé court en 6 sections (FR/EN, hors ligne, texte dans strings.xml) et un bouton vers https://voipdfk.com/confidentialite-android.php. Accessible depuis l'écran de connexion et Paramètres ; affiché par-dessus, donc l'onglet ouvert et la saisie sont conservés ; un appel passe devant. Aucune permission ajoutée. Vérifié sur émulateur. **Le résumé est à mettre à jour si la page web change.**
 - **Confidentialité (v0.3.4)** : initialiseur EmojiCompat retiré, donc plus de demande de police d'émojis aux Google Play Services. Audit de l'APK : aucune bibliothèque d'analytique ou de suivi ; seuls hôtes contactés : pbx.voipdfk.com, services.voipdfk.com, prov.va2dfk.com.
 - **Petits écrans (v0.3.3)** : retour testeur sur radio Inrico, où les touches du clavier se chevauchaient. Sous 560 dp de haut : marges réduites, bouton Appeler sur la ligne du numéro, barre d'onglets à icônes seules, touches dimensionnées selon la hauteur restante. Vérifié sur émulateur en 480×640 à 240 dpi (numéroteur et clavier en appel). Non vérifié sur la radio elle-même.
@@ -40,6 +40,7 @@ _Dernière mise à jour : 2026-12-13_
   - **Vérifié le 2026-12-13 sur émulateur (9090, API 36)** : vrai serveur sans Prosody → SIP reste connecté, bandeau « Messagerie indisponible » et nouvel essai ; mode démo → envoi, « Lu », réponse simulée, conservation après redémarrage, notification app en arrière-plan, clic → conversation, notification retirée.
   - **Non vérifié** (Prosody pas encore installé) : vraie connexion XMPP et TLS, message hors ligne puis livraison, « Livré »/« Lu » réels, Wi-Fi ↔ cellulaire, app tuée puis rattrapage MAM sans doublon, mauvais mot de passe (une seule tentative), blocage, S20+ (arrière-plan, Doze), émojis sur Android 8–9, R8 en release avec Smack au moment de l'exécution.
   - À faire hors app : page https://voipdfk.com/confidentialite-android.php (messages gardés 3 mois sur le serveur) ; formulaire Sécurité des données Google Play : « Messages dans l'app » collectés et transmis.
+- **Licence** : code source publié sous GPLv2 (fichier `LICENSE`, dépôt public GitHub Va2dfk/voipdfk) depuis la 0.3.5 (2026-11-16), comme l'exige PJSIP.
 
 ## Ce qui est simulé
 - **Mode démonstration** (builds debug uniquement, case à cocher) : `DemoSipEngine` simule l'enregistrement, les appels et les états des contacts. Bandeau jaune « SIMULATION » sur tous les écrans. `DemoChatClient` simule les messages (Livré, Lu, réponse « SIMULATION — reçu : … »), bandeau « SIMULATION — aucun message réel ».
@@ -52,7 +53,6 @@ _Dernière mise à jour : 2026-12-13_
 - Audio réel, haut-parleur et Bluetooth (AudioManager / CallEndpoint) : Phase 3.
 - Le nom du contact n'est pas encore résolu depuis l'annuaire pendant un appel (seul le numéro est affiché).
 - Logo officiel : remplacé provisoirement par un logo typographique et une icône de combiné.
-- Licence PJSIP (GPLv2) : décision à prendre avant toute distribution.
 
 ## Tests effectués
 | Test | Résultat |
