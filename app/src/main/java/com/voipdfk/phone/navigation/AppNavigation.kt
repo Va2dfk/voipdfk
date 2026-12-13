@@ -208,17 +208,24 @@ private fun MainTabs(
             composable(Tab.MESSAGES.route) {
                 val conversations by messages.conversations.collectAsStateWithLifecycle()
                 val states by directory.blfStates.collectAsStateWithLifecycle()
-                MessagesScreen(conversations, contacts, states, chatState, messages.isSimulated, openChat)
+                val domain by messages.domain.collectAsStateWithLifecycle()
+                MessagesScreen(conversations, contacts, states, chatState, messages.isSimulated, domain, openChat)
             }
             composable("$CHAT/{peer}") { entry ->
                 val peer = entry.arguments?.getString("peer").orEmpty().filter { it.isDigit() }
                 val all by messages.messages.collectAsStateWithLifecycle()
                 val typing by messages.typing.collectAsStateWithLifecycle()
+                val domain by messages.domain.collectAsStateWithLifecycle()
+                val voiceUpload by messages.voiceUpload.collectAsStateWithLifecycle()
                 ConversationScreen(
                     chatTitle(peer, contacts), peer, all.filter { it.peer == peer }, chatState, messages.isSimulated,
                     typing = peer in typing,
+                    domain = domain,
+                    voiceUpload = voiceUpload,
                     onSend = { messages.send(peer, it) },
                     onTyping = { messages.setTyping(peer, it) },
+                    onSendVoice = { messages.sendVoice(peer, it) },
+                    onClearVoiceError = messages::clearVoiceError,
                     onResend = messages::resend,
                     onCall = { dial(peer) },
                     onDelete = { messages.delete(peer); nav.popBackStack() },

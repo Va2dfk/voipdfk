@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jivesoftware.smack.ConnectionConfiguration
 import org.jivesoftware.smack.ConnectionListener
 import org.jivesoftware.smack.SmackConfiguration
@@ -20,6 +21,7 @@ import org.jivesoftware.smack.XMPPConnection
 import org.jivesoftware.smack.android.AndroidSmackInitializer
 import org.jivesoftware.smack.filter.StanzaTypeFilter
 import org.jivesoftware.smack.packet.Message
+import org.jivesoftware.smack.packet.StandardExtensionElement
 import org.jivesoftware.smack.packet.StanzaBuilder
 import org.jivesoftware.smack.sasl.SASLErrorException
 import org.jivesoftware.smack.tcp.XMPPTCPConnection
@@ -31,6 +33,7 @@ import org.jivesoftware.smackx.chatstates.packet.ChatStateExtension
 import org.jivesoftware.smackx.chat_markers.element.ChatMarkersElements
 import org.jivesoftware.smackx.csi.ClientStateIndicationManager
 import org.jivesoftware.smackx.delay.DelayInformationManager
+import org.jivesoftware.smackx.httpfileupload.HttpFileUploadManager
 import org.jivesoftware.smackx.mam.MamManager
 import org.jivesoftware.smackx.receipts.DeliveryReceipt
 import org.jivesoftware.smackx.receipts.DeliveryReceiptManager
@@ -38,6 +41,8 @@ import org.jivesoftware.smackx.receipts.DeliveryReceiptRequest
 import org.jivesoftware.smackx.sid.element.OriginIdElement
 import org.jivesoftware.smackx.sid.element.StanzaIdElement
 import org.jxmpp.jid.impl.JidCreate
+import java.io.File
+import java.net.HttpURLConnection
 import java.util.UUID
 import java.util.logging.Level
 import java.util.logging.Logger
@@ -231,7 +236,7 @@ class XmppChatClient(private val context: Context) : ChatClient {
         io.launch {
             composingTo -= to // le message lui-même met fin à « écrit » chez l'autre
             try {
-                val m = chatMessage(Messages.jidOf(to, domain), body, id)
+                val m = chatMessage(Messages.jidOf(to, domain), body, id, oobUrl = body.takeIf { Messages.isVoice(it, domain) })
                 if (c.isSmEnabled) c.addStanzaIdAcknowledgedListener(id) { events.tryEmit(ChatEvent.Status(id, MsgStatus.SENT)) }
                 c.sendStanza(m)
                 if (!c.isSmEnabled) events.tryEmit(ChatEvent.Status(id, MsgStatus.SENT))
@@ -259,6 +264,39 @@ class XmppChatClient(private val context: Context) : ChatClient {
                     .to(JidCreate.entityBareFrom(Messages.jidOf(to, domain))).ofType(Message.Type.chat)
                     .addExtension(ChatStateExtension(if (composing) XmppChatState.composing else XmppChatState.paused)).build())
             }
+        }
+    }
+
+    // Hors du fil d'E/S unique : un dépôt lent ne doit pas retarder les messages.
+    override suspend fun upload(file: File, mime: String): String? = withContext(Dispatchers.IO) {
+        val c = conn?.takeIf { it.isAuthenticated } ?: return@withContext null
+        try {
+            val manager = HttpFileUploadManager.getInstanceFor(c)
+            if (!manager.isUploadServiceDiscovered && !manager.discoverUploadService()) {
+                Log.w(TAG, "XMPP : pas de service de dépôt de fichiers sur le serveur")
+                return@withContext null
+            }
+            val slot = manager.requestSlot(file.name, file.length(), mime)
+            // PUT à la main : le type annoncé doit être celui du créneau (Prosody le vérifie).
+            val http = slot.putUrl.openConnection() as HttpURLConnection
+            try {
+                http.requestMethod = "PUT"
+                http.doOutput = true
+                http.connectTimeout = 15_000
+                http.readTimeout = 60_000
+                http.setFixedLengthStreamingMode(file.length())
+                http.setRequestProperty("Content-Type", mime)
+                slot.headers.forEach { (k, v) -> http.setRequestProperty(k, v) }
+                file.inputStream().use { input -> http.outputStream.use { input.copyTo(it) } }
+                if (http.responseCode !in 200..299) {
+                    Log.w(TAG, "XMPP : dépôt refusé (HTTP ${http.responseCode})")
+                    return@withContext null
+                }
+            } finally { http.disconnect() }
+            slot.getUrl.toString()
+        } catch (e: Exception) {
+            Log.w(TAG, "XMPP : dépôt impossible (${e.javaClass.simpleName})")
+            null
         }
     }
 
@@ -306,10 +344,12 @@ class XmppChatClient(private val context: Context) : ChatClient {
 
     companion object {
         /** Message 1:1 : id de stanza = origin-id = id renvoyé par send(), marquable, accusé demandé. */
-        internal fun chatMessage(toJid: String, body: String, id: String): Message {
+        internal fun chatMessage(toJid: String, body: String, id: String, oobUrl: String? = null): Message {
             val builder = StanzaBuilder.buildMessage(id)
                 .to(JidCreate.entityBareFrom(toJid)).ofType(Message.Type.chat).setBody(body)
                 .addExtension(OriginIdElement(id)).addExtension(ChatMarkersElements.MarkableExtension.INSTANCE)
+            // XEP-0066 : les autres applications (Gajim, Conversations) affichent le fichier.
+            if (oobUrl != null) builder.addExtension(StandardExtensionElement.builder("x", "jabber:x:oob").addElement("url", oobUrl).build())
             DeliveryReceiptRequest.addTo(builder)
             return builder.build()
         }

@@ -1,5 +1,22 @@
 package com.voipdfk.phone.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import com.voipdfk.phone.chat.VoiceRecorder
+import com.voipdfk.phone.chat.VoiceUpload
+import java.io.File
 import androidx.compose.foundation.layout.height
 import androidx.emoji2.emojipicker.EmojiPickerView
 import androidx.compose.ui.viewinterop.AndroidView
@@ -120,6 +137,7 @@ fun MessagesScreen(
     blfStates: Map<String, BlfState>,
     state: ChatState,
     simulated: Boolean,
+    domain: String,
     onOpen: (String) -> Unit,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -139,7 +157,7 @@ fun MessagesScreen(
                         Column(Modifier.weight(1f)) {
                             Text(title.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             title.detail?.let { Text(it, color = Turquoise, style = MaterialTheme.typography.bodySmall) }
-                            Text(conv.last.body, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            Text(if (Messages.isVoice(conv.last.body, domain)) stringResource(R.string.voice_message) else conv.last.body, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 color = MutedText, style = MaterialTheme.typography.bodySmall)
                         }
                         Column(horizontalAlignment = Alignment.End) {
@@ -188,8 +206,12 @@ fun ConversationScreen(
     state: ChatState,
     simulated: Boolean,
     typing: Boolean,
+    domain: String,
+    voiceUpload: VoiceUpload,
     onSend: (String) -> Unit,
     onTyping: (Boolean) -> Unit,
+    onSendVoice: (File) -> Unit,
+    onClearVoiceError: () -> Unit,
     onResend: (TextMessage) -> Unit,
     onCall: () -> Unit,
     onDelete: () -> Unit,
@@ -211,6 +233,20 @@ fun ConversationScreen(
     DisposableEffect(peer) { onDispose { onTyping(false) } }
     var emojis by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val recorder = remember { VoiceRecorder(context) }
+    var recording by remember { mutableStateOf(false) }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    var micError by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { recorder.cancel() } }
+    LaunchedEffect(recording) { while (recording) { elapsed = recorder.elapsedMs; delay(200) } }
+    fun finishVoice() { recording = false; recorder.stop()?.let(onSendVoice) }
+    fun startVoice() {
+        onClearVoiceError(); emojis = false; keyboard?.hide()
+        recording = recorder.start(onLimit = { finishVoice() })
+        micError = !recording
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) startVoice() else micError = true }
     BackHandler(emojis) { emojis = false }
     var menu by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
@@ -243,9 +279,24 @@ fun ConversationScreen(
             reverseLayout = true,
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
         ) {
-            items(messages.asReversed(), key = { it.id }) { m -> Bubble(m, onResend) }
+            items(messages.asReversed(), key = { it.id }) { m -> Bubble(m, onResend, domain) }
         }
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val voiceNote = when {
+            micError -> R.string.voice_mic_unavailable
+            voiceUpload == VoiceUpload.SENDING -> R.string.voice_sending
+            voiceUpload == VoiceUpload.FAILED -> R.string.voice_send_failed
+            else -> null
+        }
+        voiceNote?.let {
+            Text(stringResource(it), Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                color = if (it == R.string.voice_sending) MutedText else StatusBusy, style = MaterialTheme.typography.labelMedium)
+        }
+        if (recording) Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { recording = false; recorder.cancel() }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
+            Text("● " + formatDuration(elapsed / 1000) + " / " + formatDuration(Messages.VOICE_MAX_MS / 1000L),
+                Modifier.weight(1f), color = StatusBusy, fontWeight = FontWeight.SemiBold)
+            IconButton(onClick = { finishVoice() }) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), tint = Turquoise) }
+        } else Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             // Bouton émojis ↔ clavier : un seul des deux panneaux ouvert à la fois.
             IconButton(onClick = {
                 if (emojis) { emojis = false; keyboard?.show() } else { keyboard?.hide(); emojis = true }
@@ -263,9 +314,18 @@ fun ConversationScreen(
                     { Text(stringResource(R.string.message_counter, text.length, Messages.MAX_BODY)) }
                 } else null,
             )
-            val canSend = text.isNotBlank() && state == ChatState.Connected
-            IconButton(onClick = { onSend(text); field = TextFieldValue("") }, enabled = canSend) {
-                Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), tint = if (canSend) Turquoise else MutedText)
+            val connected = state == ChatState.Connected
+            if (text.isBlank()) {
+                // Champ vide : le bouton d'envoi devient le micro (message vocal).
+                val canRecord = connected && voiceUpload != VoiceUpload.SENDING
+                IconButton(onClick = {
+                    if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startVoice()
+                    else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }, enabled = canRecord) {
+                    Icon(Icons.Filled.Mic, stringResource(R.string.voice_record), tint = if (canRecord) Turquoise else MutedText)
+                }
+            } else IconButton(onClick = { onSend(text); field = TextFieldValue("") }, enabled = connected) {
+                Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), tint = if (connected) Turquoise else MutedText)
             }
         }
         if (emojis) AndroidView(
@@ -287,15 +347,13 @@ fun ConversationScreen(
 }
 
 @Composable
-private fun Bubble(m: TextMessage, onResend: (TextMessage) -> Unit) {
+private fun Bubble(m: TextMessage, onResend: (TextMessage) -> Unit, domain: String) {
     val failed = m.status == MsgStatus.FAILED
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.outgoing) Alignment.End else Alignment.Start) {
-        Text(
-            m.body,
-            Modifier.widthIn(max = 320.dp)
-                .background(if (m.outgoing) Turquoise.copy(alpha = 0.25f) else SurfaceBlue, RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        )
+        val shape = Modifier.widthIn(max = 320.dp)
+            .background(if (m.outgoing) Turquoise.copy(alpha = 0.25f) else SurfaceBlue, RoundedCornerShape(12.dp))
+        if (Messages.isVoice(m.body, domain)) VoicePlayer(m.body, shape.padding(end = 12.dp))
+        else Text(m.body, shape.padding(horizontal = 12.dp, vertical = 8.dp))
         val status = if (m.outgoing) statusLabel(m.status) else null
         Text(
             listOfNotNull(shortTime(m.time), status).joinToString(" · "),
@@ -303,6 +361,49 @@ private fun Bubble(m: TextMessage, onResend: (TextMessage) -> Unit) {
             color = if (failed) StatusBusy else MutedText,
             style = MaterialTheme.typography.labelSmall,
         )
+    }
+}
+
+/** Lecteur d'un message vocal : téléchargé seulement quand on appuie sur Lecture. */
+@Composable
+private fun VoicePlayer(url: String, modifier: Modifier) {
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    var playing by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var position by remember { mutableIntStateOf(0) }
+    var duration by remember { mutableIntStateOf(0) }
+    DisposableEffect(url) { onDispose { player?.release(); player = null } }
+    LaunchedEffect(playing) { while (playing) { position = player?.currentPosition ?: 0; delay(250) } }
+    fun fail(mp: MediaPlayer) { mp.release(); player = null; playing = false; loading = false; failed = true }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = {
+            val p = player
+            when {
+                p == null -> {
+                    failed = false; loading = true
+                    val mp = MediaPlayer()
+                    player = mp
+                    try {
+                        mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                        mp.setDataSource(url)
+                        mp.setOnPreparedListener { duration = it.duration; loading = false; it.start(); playing = true }
+                        mp.setOnCompletionListener { playing = false; position = 0; it.seekTo(0) }
+                        mp.setOnErrorListener { e, _, _ -> fail(e); true }
+                        mp.prepareAsync()
+                    } catch (e: Exception) { fail(mp) }
+                }
+                playing -> { p.pause(); playing = false }
+                !loading -> { p.start(); playing = true }
+            }
+        }) {
+            Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                stringResource(if (playing) R.string.voice_pause else R.string.voice_play), tint = Turquoise)
+        }
+        val time = if (duration > 0) " · " + formatDuration((if (playing || position > 0) position else duration) / 1000L) else ""
+        Text(if (failed) stringResource(R.string.voice_play_failed) else stringResource(R.string.voice_message) + time,
+            color = if (failed) StatusBusy else Color.Unspecified)
     }
 }
 

@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
+import com.voipdfk.phone.BuildConfig
 import com.voipdfk.phone.MainActivity
 import com.voipdfk.phone.R
 import com.voipdfk.phone.data.Contact
@@ -22,6 +23,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
+
+enum class VoiceUpload { IDLE, SENDING, FAILED }
 
 /**
  * Enregistre localement tous les messages (portée de l'application), marque « lu » la conversation
@@ -37,6 +41,7 @@ class MessageRecorder(
     private val lock = Mutex()
     /** Conversation à ouvrir, demandée par un clic sur une notification. */
     val openRequest = MutableStateFlow<String?>(null)
+    val voiceUpload = MutableStateFlow(VoiceUpload.IDLE)
     /** Conversation visible (écran au premier plan), null sinon. */
     private var openPeer: String? = null
 
@@ -90,6 +95,20 @@ class MessageRecorder(
         }
     }
 
+    /** Dépose le fichier sur le serveur, puis envoie son lien comme un message ; le fichier local est effacé. */
+    fun sendVoice(peer: String, file: File) {
+        scope.launch {
+            voiceUpload.value = VoiceUpload.SENDING
+            val url = chat.upload(file, Messages.VOICE_MIME)
+            file.delete()
+            if (url == null) { voiceUpload.value = VoiceUpload.FAILED; return@launch }
+            voiceUpload.value = VoiceUpload.IDLE
+            send(peer, url)
+        }
+    }
+
+    fun clearVoiceError() { if (voiceUpload.value == VoiceUpload.FAILED) voiceUpload.value = VoiceUpload.IDLE }
+
     /** Échec → appui : le message est retiré puis renvoyé (nouvel id). */
     fun resend(msg: TextMessage) {
         scope.launch {
@@ -138,7 +157,11 @@ class MessageRecorder(
         val sender = Person.Builder().setName(title.name).setKey(peer).build()
         val style = NotificationCompat.MessagingStyle(Person.Builder().setName(app.getString(R.string.me)).build())
         if (chat.isSimulated) style.setConversationTitle(app.getString(R.string.chat_simulation))
-        unread.takeLast(6).forEach { style.addMessage(it.body, it.time, sender) }
+        val domain = prefs.settings.first().xmppDomainOverride.ifBlank { BuildConfig.XMPP_DOMAIN }
+        unread.takeLast(6).forEach {
+            val text = if (Messages.isVoice(it.body, domain)) app.getString(R.string.voice_message) else it.body
+            style.addMessage(text, it.time, sender)
+        }
         // Écran verrouillé : ni l'expéditeur ni le texte.
         val public = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_voipdfk)

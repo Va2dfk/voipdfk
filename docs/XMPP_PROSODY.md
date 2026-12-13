@@ -133,6 +133,37 @@ systemctl restart prosody && prosodyctl check
 3. Message de 1000 vers 1001 hors ligne, puis connexion de 1001 : le message arrive.
 4. `prosodyctl check connectivity pbx.voipdfk.com` (ou test du port 5222 de l'extérieur).
 
+## 7. Messages vocaux (partage de fichiers, XEP-0363)
+
+Module `http_file_share`, inclus dans Prosody 0.12. Aucun nouveau nom DNS ni certificat : les liens utilisent `pbx.voipdfk.com` et son certificat déjà importé.
+
+Ajouter **à la fin** de `/etc/prosody/conf.d/voipdfk.cfg.lua` :
+
+```lua
+-- Messages vocaux de l'app : seulement des fichiers audio, gardés 3 mois comme les messages.
+Component "upload.pbx.voipdfk.com" "http_file_share"
+  http_host = "pbx.voipdfk.com"                     -- liens https://pbx.voipdfk.com:5281/file_share/...
+  modules_disabled = { "s2s" }
+  http_file_share_allowed_file_types = { "audio/*" }
+  http_file_share_size_limit = 1024*1024            -- 1 Mo ; l'app s'arrête à 2 min (≈ 500 Ko)
+  http_file_share_expires_after = 90*24*3600        -- 3 mois (en secondes dans Prosody 0.12)
+  http_file_share_daily_quota = 20*1024*1024        -- 20 Mo par poste et par jour
+  http_file_share_global_quota = 2*1024*1024*1024   -- 2 Go au total sur le disque
+```
+
+Le port HTTPS par défaut de Prosody est 5281, ouvert sur toutes les interfaces. Le certificat est choisi automatiquement d'après le nom demandé (`pbx.voipdfk.com`).
+
+```
+ufw allow 5281/tcp comment 'Prosody messages vocaux VoipDFK'
+systemctl restart prosody && prosodyctl check
+```
+
+Vérification de l'extérieur : `curl -sI https://pbx.voipdfk.com:5281/file_share/` doit répondre sans erreur de certificat (un code 404 ou 405 est normal).
+
+- Les fichiers sont dans `/var/lib/prosody/` (stockage `internal`) ; surveiller l'espace disque.
+- Un lien de fichier est secret mais pas protégé par mot de passe : quiconque a le lien peut écouter le message jusqu'à son expiration.
+- Après le renouvellement du certificat, le même `prosodyctl cert import` + redémarrage couvre aussi le port 5281.
+
 ## Points connus
 
 - Changer le mot de passe d'un poste dans FreePBX change aussi son mot de passe XMPP (même source), sans rien redémarrer.

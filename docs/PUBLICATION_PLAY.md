@@ -41,6 +41,8 @@ Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-pl
 - Politique de confidentialité : https://voipdfk.com/confidentialite-android.php
 - **Licence PJSIP (GPLv2)** : voir `docs/PJSIP.md`, décision à prendre avant toute distribution publique.
 
+> Messages vocaux (quand ils seront publiés) : Sécurité des données → **Audio → Enregistrements vocaux ou sonores**, collectés, partagés avec le destinataire, chiffrés en transit, conservés 3 mois sur le serveur VOIPDFK. Le texte de la page de confidentialité doit le dire aussi.
+
 ## Notes de version (« Quoi de neuf », 500 caractères max par langue)
 
 ### 0.3.13

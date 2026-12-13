@@ -1,5 +1,6 @@
 package com.voipdfk.phone.chat
 
+import java.io.File
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -35,6 +36,8 @@ interface ChatClient {
     fun disconnect()
     /** Envoie [body] (déjà nettoyé) au poste [to] ; renvoie l'id du message (origin-id). */
     fun send(to: String, body: String): String
+    /** Dépose [file] sur le serveur (XEP-0363) ; renvoie le lien de téléchargement, ou null en cas d'échec. */
+    suspend fun upload(file: File, mime: String): String?
     /** Prévient [to] qu'on écrit ([composing]) ou qu'on a arrêté ; n'envoie que les changements. */
     fun sendTyping(to: String, composing: Boolean)
     /** Marqueur « lu » (XEP-0333) jusqu'au message [lastId] du poste [peer]. */

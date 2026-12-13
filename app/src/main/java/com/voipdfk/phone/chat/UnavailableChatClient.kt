@@ -16,6 +16,7 @@ class UnavailableChatClient : ChatClient {
     }
     override fun disconnect() { state.value = ChatState.Disconnected }
     override fun send(to: String, body: String) = UUID.randomUUID().toString()
+    override suspend fun upload(file: java.io.File, mime: String): String? = null
     override fun sendTyping(to: String, composing: Boolean) = Unit
     override fun markRead(peer: String, lastId: String) = Unit
     override fun setActive(foreground: Boolean) = Unit
