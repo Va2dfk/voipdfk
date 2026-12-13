@@ -48,6 +48,10 @@ Les mots de passe transitent en clair **dans** TLS (SASL PLAIN) : le chiffrement
 `/etc/prosody/conf.d/voipdfk.cfg.lua` :
 
 ```lua
+-- Debian inclut conf.d/ après VirtualHost "localhost" : revenir à la section globale,
+-- sinon les options ci-dessous ne s'appliqueraient qu'à localhost.
+Host "*"
+
 -- Pas de fédération : seulement nos clients.
 modules_disabled = { "s2s" }
 allow_registration = false
@@ -73,6 +77,8 @@ VirtualHost "pbx.voipdfk.com"
 -- Component "salon.pbx.voipdfk.com" "muc"
 --   modules_enabled = { "muc_mam" }
 ```
+
+Le fichier contient le mot de passe MySQL : `chown root:prosody` et `chmod 640`.
 
 Dans `/etc/prosody/prosody.cfg.lua`, vérifier que `log` écrit le niveau `info` dans `/var/log/prosody/prosody.log` (pour fail2ban).
 
