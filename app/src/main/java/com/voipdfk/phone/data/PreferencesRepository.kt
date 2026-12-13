@@ -154,13 +154,18 @@ class PreferencesRepository(private val context: Context) {
         store.edit { it[MESSAGES] = Messages.toJson(Messages.capMessages(transform(Messages.fromJson(it[MESSAGES] ?: "[]")))) }
     }
 
+    /** Les messages stockés appartiennent à un seul poste : un autre poste qui se connecte part de zéro. */
+    suspend fun claimMessages(owner: String) = store.edit {
+        if (it[MESSAGES_OWNER] != owner) { it.remove(MESSAGES); it.remove(LAST_MAM_ID); it[MESSAGES_OWNER] = owner }
+    }
+
     /** Dernier stanza-id d'archive (MAM) reçu : point de départ du rattrapage. */
     suspend fun lastMamId(): String? = store.data.first()[LAST_MAM_ID]
     suspend fun setLastMamId(id: String) = store.edit { it[LAST_MAM_ID] = id }
 
     /** Efface aussi l'extension mémorisée, l'état de connexion et les messages (pas l'annuaire en cache). */
     suspend fun clearUserData() = store.edit {
-        it.remove(AUTO_CONNECT); it.remove(REMEMBER); it.remove(MESSAGES); it.remove(LAST_MAM_ID)
+        it.remove(AUTO_CONNECT); it.remove(REMEMBER); it.remove(MESSAGES); it.remove(LAST_MAM_ID); it.remove(MESSAGES_OWNER)
     }
 
     private fun parseHistory(raw: String): List<HistoryEntry> = runCatching {
@@ -193,5 +198,6 @@ class PreferencesRepository(private val context: Context) {
         val XMPP_PORT_OVERRIDE = intPreferencesKey("xmpp_port_override")
         val MESSAGES = stringPreferencesKey("messages")
         val LAST_MAM_ID = stringPreferencesKey("chat_last_mam_id")
+        val MESSAGES_OWNER = stringPreferencesKey("messages_owner")
     }
 }

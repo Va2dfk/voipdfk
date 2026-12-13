@@ -15,6 +15,14 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.runtime.LaunchedEffect
+import com.voipdfk.phone.chat.chatTitle
+import com.voipdfk.phone.ui.screens.ConversationScreen
+import com.voipdfk.phone.ui.screens.MessagesScreen
+import com.voipdfk.phone.viewmodel.MessagesViewModel
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -56,9 +64,13 @@ import com.voipdfk.phone.viewmodel.DirectoryViewModel
 import com.voipdfk.phone.viewmodel.PhoneViewModel
 import com.voipdfk.phone.viewmodel.SessionViewModel
 
+/** Route d'une conversation : « chat/{extension} ». */
+private const val CHAT = "chat"
+
 private enum class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector) {
     PHONE("phone", R.string.tab_phone, Icons.Filled.Dialpad),
     BLF("blf", R.string.tab_blf, Icons.Filled.GridView),
+    MESSAGES("messages", R.string.messages, Icons.AutoMirrored.Filled.Chat),
     DIRECTORY("directory", R.string.tab_directory, Icons.Filled.Contacts),
     HISTORY("history", R.string.tab_history, Icons.Filled.History),
     SETTINGS("settings", R.string.tab_settings, Icons.Filled.Settings),
@@ -69,6 +81,7 @@ fun VoipDfkRoot(
     session: SessionViewModel,
     phone: PhoneViewModel,
     directory: DirectoryViewModel,
+    messages: MessagesViewModel,
     onDemoModeChange: (Boolean) -> Unit,
 ) {
     val state by session.registration.collectAsStateWithLifecycle()
@@ -106,7 +119,7 @@ fun VoipDfkRoot(
                 )
                 else -> {
                     StatusBanner(state, extension)
-                    MainTabs(session, phone, directory, onDemoModeChange, { showPrivacy = true }) { showDiagnostics = true }
+                    MainTabs(session, phone, directory, messages, onDemoModeChange, { showPrivacy = true }) { showDiagnostics = true }
                 }
             }
             }
@@ -128,6 +141,7 @@ private fun MainTabs(
     session: SessionViewModel,
     phone: PhoneViewModel,
     directory: DirectoryViewModel,
+    messages: MessagesViewModel,
     onDemoModeChange: (Boolean) -> Unit,
     onShowPrivacy: () -> Unit,
     onShowDiagnostics: () -> Unit,
@@ -138,17 +152,28 @@ private fun MainTabs(
     val blfSelection by directory.blfSelection.collectAsStateWithLifecycle()
     val syncing by directory.syncing.collectAsStateWithLifecycle()
     val dial: (String) -> Unit = phone::dial
+    val unread by messages.unread.collectAsStateWithLifecycle()
+    val chatState by messages.chatState.collectAsStateWithLifecycle()
+    val openChat: (String) -> Unit = { peer -> nav.navigate("$CHAT/$peer") { launchSingleTop = true } }
+    // Clic sur une notification de message.
+    val requested by messages.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(requested) {
+        requested?.let { openChat(it); messages.openRequest.value = null }
+    }
+    val route = backStack?.destination?.route
 
     // Le Scaffold racine applique déjà les marges système : ne pas les compter deux fois.
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
+            // Dans une conversation, la place va au champ de saisie et au clavier.
+            if (route?.startsWith("$CHAT/") == true) return@Scaffold
             // Petit écran : barre basse et icônes seules pour laisser la place au clavier.
             val compact = isCompactHeight()
             NavigationBar(if (compact) Modifier.height(52.dp) else Modifier, windowInsets = WindowInsets(0)) {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
-                        selected = backStack?.destination?.route == tab.route,
+                        selected = route == tab.route,
                         onClick = {
                             nav.navigate(tab.route) {
                                 popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -156,7 +181,11 @@ private fun MainTabs(
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(tab.icon, if (compact) stringResource(tab.label) else null) },
+                        icon = {
+                            BadgedBox(badge = { if (tab == Tab.MESSAGES && unread > 0) Badge { Text("$unread") } }) {
+                                Icon(tab.icon, if (compact) stringResource(tab.label) else null)
+                            }
+                        },
                         label = if (compact) null else ({ Text(stringResource(tab.label), maxLines = 1) }),
                     )
                 }
@@ -172,13 +201,32 @@ private fun MainTabs(
                 val states by directory.blfStates.collectAsStateWithLifecycle()
                 val quickDials by directory.quickDials.collectAsStateWithLifecycle()
                 val ringtones by directory.ringtones.collectAsStateWithLifecycle()
-                BlfScreen(blfSelection, contacts, states, quickDials, dial, directory::saveQuickDial, ringtones, directory::setRingtone)
+                BlfScreen(blfSelection, contacts, states, quickDials, dial, directory::saveQuickDial, ringtones, directory::setRingtone, openChat)
+            }
+            composable(Tab.MESSAGES.route) {
+                val conversations by messages.conversations.collectAsStateWithLifecycle()
+                val states by directory.blfStates.collectAsStateWithLifecycle()
+                MessagesScreen(conversations, contacts, states, chatState, messages.isSimulated, openChat)
+            }
+            composable("$CHAT/{peer}") { entry ->
+                val peer = entry.arguments?.getString("peer").orEmpty().filter { it.isDigit() }
+                val all by messages.messages.collectAsStateWithLifecycle()
+                ConversationScreen(
+                    chatTitle(peer, contacts), peer, all.filter { it.peer == peer }, chatState, messages.isSimulated,
+                    onSend = { messages.send(peer, it) },
+                    onResend = messages::resend,
+                    onCall = { dial(peer) },
+                    onDelete = { messages.delete(peer); nav.popBackStack() },
+                    onBlock = { messages.block(peer); nav.popBackStack() },
+                    onBack = { nav.popBackStack() },
+                    onVisible = { messages.setVisible(peer, it) },
+                )
             }
             composable(Tab.DIRECTORY.route) {
                 val status by directory.syncStatus.collectAsStateWithLifecycle()
                 DirectoryScreen(
                     contacts, syncing, status, blfSelection.size,
-                    onRefresh = directory::sync, onCall = dial,
+                    onRefresh = directory::sync, onCall = dial, onMessage = openChat,
                     onToggleFavorite = { directory.toggleFavorite(it) },
                     onToggleBlf = { directory.toggleBlf(it) },
                     onSetAlias = { e, a -> directory.setAlias(e, a) },

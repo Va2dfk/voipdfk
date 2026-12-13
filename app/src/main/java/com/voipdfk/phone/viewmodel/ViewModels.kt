@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.voipdfk.phone.AppContainer
 import com.voipdfk.phone.blf.toggleBlf
+import com.voipdfk.phone.chat.Messages
+import com.voipdfk.phone.chat.TextMessage
 import com.voipdfk.phone.contacts.SyncResult
 import com.voipdfk.phone.data.Contact
 import com.voipdfk.phone.data.QuickDial
@@ -147,4 +149,21 @@ class DirectoryViewModel(private val c: AppContainer) : ViewModel() {
     private companion object {
         const val AUTO_REFRESH_MS = 24 * 60 * 60 * 1000L
     }
+}
+
+class MessagesViewModel(private val c: AppContainer) : ViewModel() {
+    val chatState = c.chat.state
+    val isSimulated = c.chat.isSimulated
+    val messages = state(c.prefs.messages, emptyList())
+    val conversations = state(c.prefs.messages.map { Messages.conversations(it) }, emptyList())
+    val unread = state(c.prefs.messages.map { Messages.unreadCount(it) }, 0)
+    /** Conversation demandée par une notification (consommée par la navigation). */
+    val openRequest = c.messages.openRequest
+
+    fun send(peer: String, text: String) = c.messages.send(peer, text)
+    fun resend(msg: TextMessage) = c.messages.resend(msg)
+    fun setVisible(peer: String, visible: Boolean) =
+        if (visible) c.messages.openConversation(peer) else c.messages.closeConversation(peer)
+    fun delete(peer: String) = c.messages.deleteConversation(peer)
+    fun block(peer: String) = c.messages.block(peer)
 }

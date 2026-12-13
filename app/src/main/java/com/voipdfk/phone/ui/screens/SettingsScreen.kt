@@ -168,6 +168,8 @@ fun SettingsScreen(
             )
             var domain by remember { mutableStateOf(settings.sipDomainOverride) }
             var port by remember { mutableStateOf(if (settings.sipPortOverride > 0) settings.sipPortOverride.toString() else "") }
+            var xmppDomain by remember { mutableStateOf(settings.xmppDomainOverride) }
+            var xmppPort by remember { mutableStateOf(if (settings.xmppPortOverride > 0) settings.xmppPortOverride.toString() else "") }
             OutlinedTextField(
                 domain, { domain = it.trim() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.settings_domain)) },
@@ -177,9 +179,20 @@ fun SettingsScreen(
                 label = { Text(stringResource(R.string.settings_port)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
+            Info(stringResource(R.string.settings_xmpp_server), "${BuildConfig.XMPP_DOMAIN}:${BuildConfig.XMPP_PORT} (TLS)")
+            OutlinedTextField(
+                xmppDomain, { xmppDomain = it.trim() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.settings_xmpp_domain)) },
+            )
+            OutlinedTextField(
+                xmppPort, { v -> xmppPort = v.filter { it.isDigit() }.take(5) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.settings_xmpp_port)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
             OutlinedButton(onClick = {
                 val p = port.toIntOrNull()?.takeIf { it in 1..65535 } ?: 0
-                onUpdate { it.copy(sipDomainOverride = domain, sipPortOverride = p) }
+                val xp = xmppPort.toIntOrNull()?.takeIf { it in 1..65535 } ?: 0
+                onUpdate { it.copy(sipDomainOverride = domain, sipPortOverride = p, xmppDomainOverride = xmppDomain, xmppPortOverride = xp) }
             }) { Text(stringResource(R.string.ok)) }
             if (BuildConfig.DEBUG) {
                 SwitchRow(stringResource(R.string.login_demo), settings.demoMode) { onDemoModeChange(it) }

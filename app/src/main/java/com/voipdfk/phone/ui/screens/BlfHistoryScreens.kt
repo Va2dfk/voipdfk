@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.automirrored.filled.CallReceived
@@ -86,6 +87,7 @@ fun BlfScreen(
     onSaveQuickDial: (old: QuickDial?, new: QuickDial?) -> Unit,
     ringtones: Map<String, String>,
     onSetRingtone: (ext: String, uri: String?) -> Unit,
+    onMessage: (String) -> Unit,
 ) {
     val byExt = contacts.associateBy { it.entry.extension }
     // Extension dont on choisit la sonnerie (gardée pendant le sélecteur d'Android).
@@ -133,6 +135,9 @@ fun BlfScreen(
                         IconButton(onClick = { pickRingtone(ext) }, Modifier.size(32.dp)) {
                             if (ext in ringtones) Icon(Icons.Filled.MusicNote, stringResource(R.string.ringtone), tint = Turquoise)
                             else Icon(Icons.Outlined.MusicNote, stringResource(R.string.ringtone))
+                        }
+                        IconButton(onClick = { onMessage(ext) }, Modifier.size(32.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.Chat, stringResource(R.string.write_message))
                         }
                         Icon(Icons.Filled.Call, stringResource(R.string.call), tint = Turquoise)
                     }

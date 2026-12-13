@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -52,6 +53,7 @@ fun DirectoryScreen(
     blfCount: Int,
     onRefresh: () -> Unit,
     onCall: (String) -> Unit,
+    onMessage: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onToggleBlf: (String) -> Unit,
     onSetAlias: (String, String?) -> Unit,
@@ -125,6 +127,9 @@ fun DirectoryScreen(
                     }
                     IconButton(onClick = { onToggleFavorite(c.entry.extension) }) {
                         Icon(if (c.favorite) Icons.Filled.Star else Icons.Filled.StarBorder, stringResource(R.string.favorites_only))
+                    }
+                    IconButton(onClick = { onMessage(c.entry.extension) }) {
+                        Icon(Icons.AutoMirrored.Filled.Chat, stringResource(R.string.write_message))
                     }
                     IconButton(onClick = { onCall(c.entry.extension) }) {
                         Icon(Icons.Filled.Call, stringResource(R.string.call))

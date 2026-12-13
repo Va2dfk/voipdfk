@@ -220,4 +220,7 @@
     <string name="block_confirm">Bloquer le poste %1$s ? Ses messages ne vous parviendront plus.</string>
     <string name="message_extension">Poste à qui écrire</string>
     <string name="message_counter">%1$d / %2$d</string>
+    <string name="settings_xmpp_server">Serveur de messages (XMPP)</string>
+    <string name="settings_xmpp_domain">Domaine XMPP (vide = défaut)</string>
+    <string name="settings_xmpp_port">Port XMPP (vide = défaut)</string>
 </resources>

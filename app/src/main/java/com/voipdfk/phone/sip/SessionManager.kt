@@ -73,6 +73,7 @@ class SessionManager(
             localError.value = null
             val xmppDomain = s.xmppDomainOverride.ifBlank { BuildConfig.XMPP_DOMAIN }
             val xmppPort = if (s.xmppPortOverride > 0) s.xmppPortOverride else BuildConfig.XMPP_PORT
+            prefs.claimMessages("$extension@$xmppDomain")
             val lastArchive = prefs.lastMamId()
             chat.disconnect()
             pendingChat = { chat.connect(extension, password, xmppDomain, xmppPort, lastArchive) }

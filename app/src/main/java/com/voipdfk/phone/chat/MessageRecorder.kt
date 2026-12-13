@@ -17,6 +17,7 @@ import com.voipdfk.phone.data.Contact
 import com.voipdfk.phone.data.PreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -34,6 +35,8 @@ class MessageRecorder(
     private val scope: CoroutineScope,
 ) {
     private val lock = Mutex()
+    /** Conversation à ouvrir, demandée par un clic sur une notification. */
+    val openRequest = MutableStateFlow<String?>(null)
     /** Conversation visible (écran au premier plan), null sinon. */
     private var openPeer: String? = null
 

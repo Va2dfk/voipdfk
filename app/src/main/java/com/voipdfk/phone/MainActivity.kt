@@ -20,6 +20,8 @@ import com.voipdfk.phone.settings.AppLanguage
 import com.voipdfk.phone.sip.CallStatus
 import com.voipdfk.phone.ui.theme.VoipDFKPhoneTheme
 import com.voipdfk.phone.viewmodel.DirectoryViewModel
+import com.voipdfk.phone.viewmodel.MessagesViewModel
+import com.voipdfk.phone.chat.MessageRecorder
 import com.voipdfk.phone.viewmodel.PhoneViewModel
 import com.voipdfk.phone.viewmodel.SessionViewModel
 import kotlinx.coroutines.launch
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
         )
         val container = (application as VoipDfkApp).container
         requestCallPermissions()
+        openChatFrom(intent)
         // Appel entrant : afficher l'écran d'appel par-dessus le verrouillage et allumer l'écran,
         // seulement pendant la sonnerie (sinon l'annuaire serait visible sans déverrouiller).
         lifecycleScope.launch {
@@ -47,10 +50,22 @@ class MainActivity : ComponentActivity() {
                     session = viewModel { SessionViewModel(container) },
                     phone = viewModel { PhoneViewModel(container) },
                     directory = viewModel { DirectoryViewModel(container) },
+                    messages = viewModel { MessagesViewModel(container) },
                     onDemoModeChange = { enabled -> setDemoModeAndRestart(enabled) },
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openChatFrom(intent)
+    }
+
+    /** Clic sur une notification de message : ouvrir la conversation (extension seulement, chiffres). */
+    private fun openChatFrom(intent: Intent?) {
+        val peer = intent?.getStringExtra(MessageRecorder.EXTRA_PEER)?.takeIf { p -> p.isNotEmpty() && p.all { it.isDigit() } } ?: return
+        (application as VoipDfkApp).container.messages.openRequest.value = peer
     }
 
     // XEP-0352 : le serveur retient les stanzas non urgentes tant que l'app est en arrière-plan.
