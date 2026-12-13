@@ -5,6 +5,9 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
+import com.voipdfk.phone.chat.ChatClient
+import com.voipdfk.phone.chat.DemoChatClient
+import com.voipdfk.phone.chat.UnavailableChatClient
 import com.voipdfk.phone.telecom.TelecomBridge
 import com.voipdfk.phone.blf.BlfSubscriptionManager
 import com.voipdfk.phone.contacts.DirectoryRepository
@@ -41,6 +44,12 @@ class AppContainer(val app: Application) {
         BuildConfig.HAS_PJSIP -> Class.forName("com.voipdfk.phone.sip.PjsipEngine")
             .getConstructor(Context::class.java).newInstance(app) as SipEngine
         else -> UnavailableSipEngine()
+    }
+
+    /** Messages texte (XMPP) : même choix que le moteur SIP. */
+    val chat: ChatClient = when {
+        engine.isSimulated -> DemoChatClient(scope)
+        else -> UnavailableChatClient()
     }
 
     val session = SessionManager(engine, prefs, credentials, scope)
