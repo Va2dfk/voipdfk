@@ -33,5 +33,5 @@ App Android SIP pour les radioamateurs du réseau VOIPDFK. Package `com.voipdfk.
 - Ne jamais toucher au serveur FreePBX/Asterisk ni au pare-feu.
 - App bilingue : tout texte affiché va dans `res/values/strings.xml` (français, défaut) **et** `res/values-en/strings.xml` (mêmes clés). Aucun texte UI en dur dans le code.
 - Choix de langue : `settings/AppLanguage` (Android 13+ : API système par app ; 7–12 : `attachBaseContext` de l'activité et du service).
-- PJSIP : voir `docs/PJSIP.md` (GPLv2 — décision de licence avant distribution).
+- Licence : GPLv2 ou ultérieure (GPL-2.0-or-later, `LICENSE` ; GPL imposée par PJSIP, décision du 2026-11-16 ; « ou ultérieure » depuis le 2026-12-13, compatible Apache-2.0 de Smack via GPLv3). Le code de chaque version distribuée doit être publié sur GitHub. Détails : `docs/PJSIP.md`.
 - Avancement : `PROGRESS.md`.

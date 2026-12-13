@@ -69,6 +69,9 @@ class PjsipEngine(context: Context) : SipEngine {
     @Volatile private var call: SipCall? = null
     @Volatile private var callMedia: AudioMedia? = null
     private val buddies = mutableMapOf<String, SipBuddy>()
+    // Appels raccrochés en attente de DISCONNECTED : sans référence Java, le GC pourrait détruire l'objet
+    // natif (finalize SWIG, hors fil pjlib) avant que PJSIP n'appelle onCallState → plantage natif.
+    private val ending: MutableSet<SipCall> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var wantedRoute: AudioRoute? = null
 
@@ -195,6 +198,7 @@ class PjsipEngine(context: Context) : SipEngine {
         val c = call ?: return
         // Libérer l'interface et l'audio tout de suite : sinon l'écran attend la réponse au BYE,
         // qui peut tarder (ex. boîte vocale) jusqu'à ce que le serveur raccroche lui-même.
+        ending += c
         endLocally(c)
         try {
             c.hangup(CallOpParam().apply { statusCode = pjsip_status_code.PJSIP_SC_DECLINE })
@@ -297,7 +301,7 @@ class PjsipEngine(context: Context) : SipEngine {
                     // Déjà nettoyé si on a raccroché nous-mêmes ; ne pas effacer un nouvel appel.
                     endLocally(this)
                     // Libération différée : ne pas détruire l'objet pendant son propre callback.
-                    pj.execute { delete() }
+                    pj.execute { ending -= this; delete() }
                 }
                 else -> Unit
             }

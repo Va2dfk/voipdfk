@@ -1,0 +1,290 @@
+package com.voipdfk.phone.chat
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.provider.Settings
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import org.jivesoftware.smack.ConnectionConfiguration
+import org.jivesoftware.smack.ConnectionListener
+import org.jivesoftware.smack.SmackConfiguration
+import org.jivesoftware.smack.XMPPConnection
+import org.jivesoftware.smack.android.AndroidSmackInitializer
+import org.jivesoftware.smack.filter.StanzaTypeFilter
+import org.jivesoftware.smack.packet.Message
+import org.jivesoftware.smack.packet.StanzaBuilder
+import org.jivesoftware.smack.sasl.SASLErrorException
+import org.jivesoftware.smack.tcp.XMPPTCPConnection
+import org.jivesoftware.smack.tcp.XMPPTCPConnectionConfiguration
+import org.jivesoftware.smackx.blocking.BlockingCommandManager
+import org.jivesoftware.smackx.carbons.CarbonManager
+import org.jivesoftware.smackx.chat_markers.element.ChatMarkersElements
+import org.jivesoftware.smackx.csi.ClientStateIndicationManager
+import org.jivesoftware.smackx.delay.DelayInformationManager
+import org.jivesoftware.smackx.mam.MamManager
+import org.jivesoftware.smackx.receipts.DeliveryReceipt
+import org.jivesoftware.smackx.receipts.DeliveryReceiptManager
+import org.jivesoftware.smackx.receipts.DeliveryReceiptRequest
+import org.jivesoftware.smackx.sid.element.OriginIdElement
+import org.jivesoftware.smackx.sid.element.StanzaIdElement
+import org.jxmpp.jid.impl.JidCreate
+import java.util.UUID
+import java.util.logging.Level
+import java.util.logging.Logger
+import kotlin.math.min
+
+/**
+ * Client XMPP réel (Smack) : TLS obligatoire avec vérification normale du certificat.
+ * Toutes les opérations Smack passent par un seul fil d'E/S ; les écouteurs ne font que publier.
+ * Jamais de corps de message, de flux XML ni de mot de passe dans les journaux.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class XmppChatClient(private val context: Context) : ChatClient {
+    override val isSimulated = false
+    override val state = MutableStateFlow<ChatState>(ChatState.Disconnected)
+    override val events = MutableSharedFlow<ChatEvent>(extraBufferCapacity = 256)
+
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private var conn: XMPPTCPConnection? = null
+    private var me = ""
+    private var domain = ""
+    private var lastArchiveId: String? = null
+    private var foreground = true
+    private var retryJob: Job? = null
+    private var failures = 0
+
+    init {
+        SmackConfiguration.DEBUG = false // le débogueur afficherait le flux XML, authentification SASL comprise
+        QUIET_LOGGERS.forEach { it.level = Level.OFF }
+        AndroidSmackInitializer.initialize(context)
+        DeliveryReceiptManager.setDefaultAutoReceiptMode(DeliveryReceiptManager.AutoReceiptMode.always)
+    }
+
+    override fun connect(ext: String, password: String, domain: String, port: Int, lastArchiveId: String?) {
+        io.launch {
+            close()
+            me = ext
+            this@XmppChatClient.domain = domain
+            this@XmppChatClient.lastArchiveId = lastArchiveId
+            failures = 0
+            conn = build(ext, password, domain, port)
+            attempt()
+        }
+    }
+
+    override fun disconnect() {
+        io.launch { close(); state.value = ChatState.Disconnected }
+    }
+
+    private fun close() {
+        retryJob?.cancel()
+        retryJob = null
+        conn?.let { c -> runCatching { c.disconnect() } }
+        conn = null
+    }
+
+    @SuppressLint("HardwareIds")
+    private fun build(ext: String, password: String, domain: String, port: Int): XMPPTCPConnection {
+        val device = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID).orEmpty().take(6)
+        val config = XMPPTCPConnectionConfiguration.builder()
+            .setXmppDomain(domain).setHost(domain).setPort(port)
+            .setSecurityMode(ConnectionConfiguration.SecurityMode.required)
+            .setUsernameAndPassword(ext, password)
+            .setResource("VoipDFK-Phone-$device")
+            .build()
+        val c = XMPPTCPConnection(config)
+        return c.apply {
+            setUseStreamManagement(true)
+            setUseStreamManagementResumption(true)
+            addAsyncStanzaListener({ onStanza(it as Message, archiveId = null) }, StanzaTypeFilter.MESSAGE)
+            addConnectionListener(object : ConnectionListener {
+                // Une ancienne connexion (remplacée par connect()) ne doit plus rien déclencher.
+                override fun authenticated(connection: XMPPConnection, resumed: Boolean) {
+                    io.launch { if (conn === c) onLoggedIn(resumed) }
+                }
+                override fun connectionClosedOnError(e: Exception) {
+                    io.launch { if (conn === c && !c.isAuthenticated) scheduleRetry(e.javaClass.simpleName) }
+                }
+            })
+            CarbonManager.getInstanceFor(this).addCarbonCopyReceivedListener { _, carbon, _ ->
+                onStanza(carbon, archiveId = null)
+            }
+        }
+    }
+
+    /** Une tentative de connexion ; refus du mot de passe = arrêt définitif (fail2ban). */
+    private suspend fun attempt() {
+        val c = conn ?: return
+        state.value = ChatState.Connecting
+        try {
+            if (!c.isConnected) c.connect()
+            if (!c.isAuthenticated) c.login()
+        } catch (e: SASLErrorException) {
+            Log.w(TAG, "XMPP : authentification refusée, plus de tentative")
+            close()
+            state.value = ChatState.AuthFailed
+        } catch (e: Exception) {
+            Log.w(TAG, "XMPP : connexion impossible (${e.javaClass.simpleName})")
+            scheduleRetry(e.javaClass.simpleName)
+        }
+    }
+
+    /** Délai croissant 30 s → 15 min. */
+    private fun scheduleRetry(reason: String) {
+        if (conn == null || state.value == ChatState.AuthFailed) return
+        state.value = ChatState.Unavailable(reason)
+        val wait = min(30_000L shl min(failures, 5), 15 * 60_000L)
+        failures++
+        retryJob?.cancel()
+        retryJob = io.launch { delay(wait); attempt() }
+    }
+
+    private suspend fun onLoggedIn(resumed: Boolean) {
+        val c = conn ?: return
+        failures = 0
+        state.value = ChatState.Connected
+        Log.i(TAG, "XMPP connecté (reprise : $resumed)")
+        applyActive(c)
+        if (resumed) return // XEP-0198 : les stanzas en attente sont renvoyées par le serveur
+        CarbonManager.getInstanceFor(c).enableCarbonsAsync(null)
+        catchUp(c)
+    }
+
+    /** Rattrapage MAM depuis le dernier id connu (sinon la dernière page) : pages de 50, au plus 500. */
+    private suspend fun catchUp(c: XMPPTCPConnection) {
+        // Premier rattrapage sur cet appareil : l'historique est déjà vu ailleurs, pas de notification.
+        val initial = lastArchiveId == null
+        val history = mutableListOf<TextMessage>()
+        val statuses = mutableListOf<ChatEvent>()
+        runCatching {
+            val args = MamManager.MamQueryArgs.builder().setResultPageSizeTo(PAGE).apply {
+                val last = lastArchiveId
+                if (last != null) afterUid(last) else queryLastPage()
+            }.build()
+            val query = MamManager.getInstanceFor(c).queryArchive(args)
+            var fetched = 0
+            while (true) {
+                for (r in query.mamResultExtensions) {
+                    val fwd = r.forwarded
+                    val time = fwd.delayInformation?.stamp?.time ?: System.currentTimeMillis()
+                    for (e in stanzaToEvents(fields(fwd.forwardedStanza, time, r.id), me, domain)) {
+                        if (e is ChatEvent.Received) history += if (initial) e.msg.copy(read = true) else e.msg
+                        else statuses += e
+                    }
+                    lastArchiveId = r.id
+                }
+                fetched += query.mamResultExtensions.size
+                if (query.isComplete || fetched >= MAX_CATCH_UP) break
+                query.pageNext(PAGE)
+            }
+        }.onFailure { Log.w(TAG, "XMPP : rattrapage MAM impossible (${it.javaClass.simpleName})") }
+        // Messages d'abord, puis leurs accusés ; emit attend l'enregistreur (pas de perte au-delà du tampon).
+        if (history.isNotEmpty() || statuses.isNotEmpty()) events.emit(ChatEvent.History(history, lastArchiveId))
+        statuses.forEach { events.emit(it) }
+    }
+
+    private fun onStanza(m: Message, archiveId: String?) {
+        val time = DelayInformationManager.getDelayTimestamp(m)?.time ?: System.currentTimeMillis()
+        // stanza-id accepté seulement s'il est posé par notre propre archive (XEP-0359, attribut « by »).
+        val serverId = archiveId ?: m.getExtensions(StanzaIdElement::class.java)
+            .firstOrNull { it.by.equals(Messages.jidOf(me, domain), ignoreCase = true) }?.id
+        for (e in stanzaToEvents(fields(m, time, serverId), me, domain)) {
+            if (e is ChatEvent.Received && serverId != null) {
+                lastArchiveId = serverId
+                events.tryEmit(e.copy(archiveId = serverId))
+            } else events.tryEmit(e)
+        }
+    }
+
+    private fun fields(m: Message, time: Long, serverId: String?) = StanzaFields(
+        from = m.from?.toString(), to = m.to?.toString(), body = m.body,
+        originId = OriginIdElement.getOriginId(m)?.id, stanzaId = serverId, id = m.stanzaId,
+        receiptFor = DeliveryReceipt.from(m)?.id,
+        displayedFor = ChatMarkersElements.DisplayedExtension.from(m)?.id,
+        isError = m.type == Message.Type.error, time = time,
+    )
+
+    override fun send(to: String, body: String): String {
+        val id = UUID.randomUUID().toString()
+        val c = conn ?: return id.also { failLater(it) }
+        io.launch {
+            try {
+                val m = chatMessage(Messages.jidOf(to, domain), body, id)
+                if (c.isSmEnabled) c.addStanzaIdAcknowledgedListener(id) { events.tryEmit(ChatEvent.Status(id, MsgStatus.SENT)) }
+                c.sendStanza(m)
+                if (!c.isSmEnabled) events.tryEmit(ChatEvent.Status(id, MsgStatus.SENT))
+            } catch (e: Exception) {
+                Log.w(TAG, "XMPP : envoi impossible (${e.javaClass.simpleName})")
+                events.tryEmit(ChatEvent.Status(id, MsgStatus.FAILED))
+            }
+        }
+        return id
+    }
+
+    private fun failLater(id: String) { io.launch { events.tryEmit(ChatEvent.Status(id, MsgStatus.FAILED)) } }
+
+    override fun markRead(peer: String, lastId: String) {
+        io.launch {
+            val c = conn?.takeIf { it.isAuthenticated } ?: return@launch
+            runCatching {
+                c.sendStanza(c.stanzaFactory.buildMessageStanza()
+                    .to(JidCreate.entityBareFrom(Messages.jidOf(peer, domain))).ofType(Message.Type.chat)
+                    .addExtension(ChatMarkersElements.DisplayedExtension(lastId)).build())
+            }
+        }
+    }
+
+    override fun setActive(foreground: Boolean) {
+        io.launch { this@XmppChatClient.foreground = foreground; conn?.let { applyActive(it) } }
+    }
+
+    private fun applyActive(c: XMPPTCPConnection) {
+        if (!c.isAuthenticated || !ClientStateIndicationManager.isSupported(c)) return
+        runCatching { if (foreground) ClientStateIndicationManager.active(c) else ClientStateIndicationManager.inactive(c) }
+    }
+
+    override fun block(ext: String) {
+        io.launch {
+            val c = conn?.takeIf { it.isAuthenticated } ?: return@launch
+            runCatching { BlockingCommandManager.getInstanceFor(c).blockContacts(listOf(JidCreate.from(Messages.jidOf(ext, domain)))) }
+                .onFailure { Log.w(TAG, "XMPP : blocage impossible (${it.javaClass.simpleName})") }
+        }
+    }
+
+    /** Wi-Fi ↔ cellulaire : couper l'ancien socket et reprendre la session (XEP-0198) tout de suite. */
+    override fun onNetworkChanged() {
+        io.launch {
+            val c = conn ?: return@launch
+            if (state.value == ChatState.AuthFailed) return@launch
+            retryJob?.cancel()
+            if (c.isConnected) c.instantShutdown()
+            failures = 0
+            attempt()
+        }
+    }
+
+    companion object {
+        /** Message 1:1 : id de stanza = origin-id = id renvoyé par send(), marquable, accusé demandé. */
+        internal fun chatMessage(toJid: String, body: String, id: String): Message {
+            val builder = StanzaBuilder.buildMessage(id)
+                .to(JidCreate.entityBareFrom(toJid)).ofType(Message.Type.chat).setBody(body)
+                .addExtension(OriginIdElement(id)).addExtension(ChatMarkersElements.MarkableExtension.INSTANCE)
+            DeliveryReceiptRequest.addTo(builder)
+            return builder.build()
+        }
+
+        private const val TAG = "VoipDfkChat"
+        private const val PAGE = 50
+        private const val MAX_CATCH_UP = 500
+        // Références fortes : java.util.logging ne garde les loggers que faiblement.
+        private val QUIET_LOGGERS: List<Logger> = listOf("org.jivesoftware", "org.jxmpp", "org.minidns").map { Logger.getLogger(it) }
+    }
+}

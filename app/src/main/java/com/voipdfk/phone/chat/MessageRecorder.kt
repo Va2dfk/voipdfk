@@ -1,0 +1,190 @@
+package com.voipdfk.phone.chat
+
+import android.Manifest
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
+import com.voipdfk.phone.MainActivity
+import com.voipdfk.phone.R
+import com.voipdfk.phone.data.Contact
+import com.voipdfk.phone.data.PreferencesRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Enregistre localement tous les messages (portée de l'application), marque « lu » la conversation
+ * à l'écran et notifie les autres. Un seul verrou : un statut n'arrive jamais avant son message.
+ */
+class MessageRecorder(
+    private val app: Application,
+    private val chat: ChatClient,
+    private val prefs: PreferencesRepository,
+    private val contacts: Flow<List<Contact>>,
+    private val scope: CoroutineScope,
+) {
+    private val lock = Mutex()
+    /** Conversation à ouvrir, demandée par un clic sur une notification. */
+    val openRequest = MutableStateFlow<String?>(null)
+    /** Conversation visible (écran au premier plan), null sinon. */
+    private var openPeer: String? = null
+
+    fun start() {
+        createChannel(app)
+        scope.launch { chat.events.collect { lock.withLock { handle(it) } } }
+    }
+
+    private suspend fun handle(e: ChatEvent) {
+        when (e) {
+            is ChatEvent.Received -> {
+                store(listOf(e.msg))
+                e.archiveId?.let { prefs.setLastMamId(it) }
+            }
+            is ChatEvent.History -> {
+                store(e.list)
+                e.lastArchiveId?.let { prefs.setLastMamId(it) }
+            }
+            is ChatEvent.Status -> prefs.updateMessages { list ->
+                list.map {
+                    val fromPeer = e.peer == null || e.peer == it.peer
+                    if (it.id == e.id && fromPeer && e.status.rank > it.status.rank) it.copy(status = e.status) else it
+                }
+            }
+        }
+    }
+
+    /** Fusionne ; seuls les messages reçus vraiment nouveaux sont marqués lus ou notifiés. */
+    private suspend fun store(incoming: List<TextMessage>) {
+        var fresh = emptyList<TextMessage>()
+        prefs.updateMessages { local ->
+            val known = local.mapTo(HashSet()) { it.id }
+            fresh = incoming.filter { !it.outgoing && !it.read && it.id !in known }
+            Messages.merge(local, incoming)
+        }
+        for (peer in fresh.map { it.peer }.distinct()) {
+            if (peer == openPeer) markPeerRead(peer) else notifyPeer(peer)
+        }
+    }
+
+    fun send(peer: String, text: String) {
+        val body = Messages.cleanMessage(text)
+        if (body.isEmpty()) return
+        scope.launch {
+            lock.withLock {
+                val id = chat.send(peer, body)
+                prefs.updateMessages {
+                    Messages.merge(it, listOf(TextMessage(id, peer, body, true, System.currentTimeMillis(), MsgStatus.SENDING, true)))
+                }
+            }
+        }
+    }
+
+    /** Échec → appui : le message est retiré puis renvoyé (nouvel id). */
+    fun resend(msg: TextMessage) {
+        scope.launch {
+            lock.withLock { prefs.updateMessages { list -> list.filterNot { it.id == msg.id } } }
+            send(msg.peer, msg.body)
+        }
+    }
+
+    /** Conversation affichée (écran au premier plan) : tout est lu, plus de notification. */
+    fun openConversation(peer: String) {
+        openPeer = peer
+        scope.launch { lock.withLock { markPeerRead(peer) } }
+    }
+
+    fun closeConversation(peer: String) {
+        if (openPeer == peer) openPeer = null
+    }
+
+    fun deleteConversation(peer: String) {
+        scope.launch { lock.withLock { prefs.updateMessages { list -> list.filterNot { it.peer == peer } } } }
+        cancelNotification(peer)
+    }
+
+    fun block(peer: String) {
+        chat.block(peer)
+        deleteConversation(peer)
+    }
+
+    /** Le marqueur « lu » est toujours envoyé (aucun réglage pour le désactiver). */
+    private suspend fun markPeerRead(peer: String) {
+        var lastUnread: TextMessage? = null
+        prefs.updateMessages { list ->
+            lastUnread = list.filter { it.peer == peer && !it.outgoing && !it.read }.maxByOrNull { it.time }
+            list.map { if (it.peer == peer && !it.outgoing && !it.read) it.copy(read = true) else it }
+        }
+        lastUnread?.let { chat.markRead(peer, it.id) }
+        cancelNotification(peer)
+    }
+
+    private suspend fun notifyPeer(peer: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val unread = prefs.messages.first().filter { it.peer == peer && !it.outgoing && !it.read }.sortedBy { it.time }
+        if (unread.isEmpty()) return
+        val title = chatTitle(peer, contacts.first())
+        val sender = Person.Builder().setName(title.name).setKey(peer).build()
+        val style = NotificationCompat.MessagingStyle(Person.Builder().setName(app.getString(R.string.me)).build())
+        if (chat.isSimulated) style.setConversationTitle(app.getString(R.string.chat_simulation))
+        unread.takeLast(6).forEach { style.addMessage(it.body, it.time, sender) }
+        // Écran verrouillé : ni l'expéditeur ni le texte.
+        val public = NotificationCompat.Builder(app, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_voipdfk)
+            .setContentTitle(app.getString(R.string.messages_new_public))
+            .build()
+        val n = NotificationCompat.Builder(app, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_voipdfk)
+            .setStyle(style)
+            .setSubText(title.detail)
+            .setNumber(unread.size)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
+            .setContentIntent(openIntent(app, peer))
+            .setAutoCancel(true)
+            .build()
+        app.getSystemService(NotificationManager::class.java).notify(peer, NOTIFICATION_ID, n)
+    }
+
+    private fun cancelNotification(peer: String) =
+        app.getSystemService(NotificationManager::class.java).cancel(peer, NOTIFICATION_ID)
+
+    companion object {
+        const val CHANNEL = "messages_v1"
+        private const val NOTIFICATION_ID = 100
+        /** Extra de MainActivity : conversation à ouvrir (clic sur la notification). */
+        const val EXTRA_PEER = "com.voipdfk.phone.extra.CHAT_PEER"
+        const val EXTRA_TOKEN = "com.voipdfk.phone.extra.CHAT_TOKEN"
+        /** Jeton propre au processus : seule notre notification peut ouvrir une conversation (activité exportée). */
+        // shortcut: après la mort du processus, une ancienne notification ouvre l'app sans la conversation ; jeton persistant si gênant.
+        val TOKEN: String = java.util.UUID.randomUUID().toString()
+
+        private fun openIntent(context: Context, peer: String): PendingIntent = PendingIntent.getActivity(
+            context, peer.hashCode(),
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_PEER, peer).putExtra(EXTRA_TOKEN, TOKEN)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        fun createChannel(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL, context.getString(R.string.messages), NotificationManager.IMPORTANCE_HIGH)
+                    .apply { lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE }
+            )
+        }
+    }
+}

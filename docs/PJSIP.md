@@ -58,9 +58,16 @@ Répéter pour `armeabi-v7a` et `x86_64` (émulateur). Récupérer :
 
 ## Licence
 
-PJSIP est sous **GPLv2** (ou licence commerciale Teluu). Distribuer un APK lié à PJSIP impose
-de publier le code source complet de l'application sous GPLv2 compatible, ou d'acheter une
-licence commerciale. Décision à prendre par VOIPDFK **avant** toute distribution publique.
+PJSIP est sous **GPLv2 ou ultérieure** (ou licence commerciale Teluu) : les en-têtes des sources
+2.17 disent « either version 2 of the License, or (at your option) any later version » (vérifié le
+2026-12-13). Distribuer un APK lié à PJSIP impose de publier le code source complet de l'application
+sous une licence compatible GPL, ou d'acheter une licence commerciale. **Décision (2026-11-16, version
+0.3.5)** : code source de l'application publié sous GPL (fichier `LICENSE`, dépôt public
+https://github.com/Va2dfk/voipdfk). **Décision (2026-12-13)** : « GPLv2 ou ultérieure »
+(GPL-2.0-or-later), comme pour la future app Windows. Raison : Smack (messages XMPP, depuis la
+0.3.13) est sous Apache-2.0, incompatible avec « GPLv2 seulement » mais compatible avec la GPLv3 ;
+l'ensemble se distribue donc sous GPLv3. Chaque version distribuée (Google Play) doit avoir son code
+source correspondant publié dans ce dépôt.
 
 ## Sécurité du transport
 

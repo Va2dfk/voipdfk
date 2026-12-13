@@ -196,4 +196,33 @@
     </plurals>
     <string name="ringtone">Sonnerie</string>
     <string name="ringtone_for">Sonnerie pour le poste</string>
+    <!-- Messages texte (XMPP) -->
+    <string name="messages">Messages</string>
+    <string name="me">Moi</string>
+    <string name="messages_new_public">Nouveau message</string>
+    <string name="chat_simulation">SIMULATION — aucun message réel</string>
+    <string name="chat_unavailable">Messagerie indisponible, nouvel essai automatique</string>
+    <string name="chat_auth_failed">Messagerie : mot de passe refusé</string>
+    <string name="chat_connecting">Connexion à la messagerie…</string>
+    <string name="new_message">Nouveau message</string>
+    <string name="no_conversations">Aucune conversation</string>
+    <string name="message_hint">Message</string>
+    <string name="send">Envoyer</string>
+    <string name="write_message">Écrire un message</string>
+    <string name="status_sending">Envoi…</string>
+    <string name="status_sent">Envoyé</string>
+    <string name="status_delivered">Livré</string>
+    <string name="status_read">Lu</string>
+    <string name="status_failed">Échec — toucher pour renvoyer</string>
+    <string name="more_options">Plus d\'options</string>
+    <string name="delete_conversation">Supprimer la conversation</string>
+    <string name="block_extension">Bloquer ce poste</string>
+    <string name="block_confirm">Bloquer le poste %1$s ? Ses messages ne vous parviendront plus.</string>
+    <string name="message_extension">Poste à qui écrire</string>
+    <string name="message_counter">%1$d / %2$d</string>
+    <string name="settings_xmpp_server">Serveur de messages (XMPP)</string>
+    <string name="settings_xmpp_domain">Domaine XMPP (vide = défaut)</string>
+    <string name="settings_xmpp_port">Port XMPP (vide = défaut)</string>
+    <string name="privacy_messages_title">Messages texte</string>
+    <string name="privacy_messages">• Envoyés par le serveur VOIPDFK (pbx.voipdfk.com, port 5222, chiffré TLS), avec le même identifiant et mot de passe que les appels.\n• Le serveur les garde 3 mois pour les livrer aux postes hors ligne et sur vos autres appareils.\n• Les 200 derniers messages par conversation restent sur l\'appareil ; « Supprimer la conversation » les efface de l\'appareil.\n• Le correspondant voit quand son message est livré et lu.</string>
 </resources>

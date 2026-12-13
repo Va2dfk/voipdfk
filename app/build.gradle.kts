@@ -18,14 +18,17 @@ android {
         minSdk = 24
         targetSdk = 37
         // Incrémenter versionCode à chaque APK publié : c'est lui que compare la vérification de mise à jour.
-        versionCode = 17
-        versionName = "0.3.12"
+        versionCode = 18
+        versionName = "0.3.13"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Hôte SIP confirmé par l'administrateur VOIPDFK le 2026-11-15 (pas d'enregistrement SRV : port explicite).
         buildConfigField("String", "SIP_DOMAIN", "\"${prop("voipdfk.sipDomain", "pbx.voipdfk.com")}\"")
         buildConfigField("int", "SIP_PORT", prop("voipdfk.sipPort", "4560"))
+        // Messages texte : Prosody sur le même hôte (docs/XMPP_PROSODY.md), TLS obligatoire.
+        buildConfigField("String", "XMPP_DOMAIN", "\"${prop("voipdfk.xmppDomain", "pbx.voipdfk.com")}\"")
+        buildConfigField("int", "XMPP_PORT", prop("voipdfk.xmppPort", "5222"))
         buildConfigField("String", "SIP_TRANSPORT", "\"${prop("voipdfk.sipTransport", "UDP")}\"")
         // Endpoint JSON proposé (docs/API_ANNUAIRE.md) — n'existe pas encore côté serveur.
         buildConfigField(
@@ -88,6 +91,13 @@ val hasPjsip = rootProject.file("pjsua2/src/main/java/org/pjsip/pjsua2").isDirec
 if (hasPjsip) android.sourceSets.getByName("main").kotlin.srcDir("src/pjsip/java")
 android.defaultConfig.buildConfigField("boolean", "HAS_PJSIP", hasPjsip.toString())
 
+// Smack : Android fournit déjà l'analyseur XmlPull (exclusion xpp3 documentée par Smack).
+// OpenPGP (XEP-0373) inutilisé : son pgpainless tire un Bouncy Castle 1.65 ancien et lourd.
+configurations.all {
+    exclude(group = "xpp3")
+    exclude(group = "org.igniterealtime.smack", module = "smack-openpgp")
+}
+
 dependencies {
     if (hasPjsip) implementation(project(":pjsua2"))
     implementation(platform(libs.androidx.compose.bom))
@@ -105,6 +115,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
+    // Messages texte XMPP (docs/XMPP_PROSODY.md).
+    implementation(libs.smack.android.extensions)
+    implementation(libs.smack.tcp)
+    implementation(libs.smack.experimental)
+    // Police d'émojis intégrée (Android 7–11 n'affichent pas les émojis récents) ; aucun téléchargement.
+    implementation(libs.androidx.emoji2.bundled)
     testImplementation(libs.junit)
     testImplementation(libs.org.json) // org.json réel pour les tests JVM (android.jar n'a que des stubs)
     androidTestImplementation(platform(libs.androidx.compose.bom))

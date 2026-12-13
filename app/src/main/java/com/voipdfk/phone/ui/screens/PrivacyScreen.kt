@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Contacts
@@ -81,6 +82,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
             PolicyCard(Icons.Filled.Shield, R.string.privacy_brief_title, R.string.privacy_brief, highlight = true)
             PolicyCard(Icons.Filled.Key, R.string.privacy_sip_title, R.string.privacy_sip)
             PolicyCard(Icons.Filled.Mic, R.string.privacy_voice_title, R.string.privacy_voice)
+            PolicyCard(Icons.AutoMirrored.Filled.Chat, R.string.privacy_messages_title, R.string.privacy_messages)
             PolicyCard(Icons.Filled.Contacts, R.string.privacy_directory_title, R.string.privacy_directory)
             PolicyCard(Icons.Filled.Lock, R.string.privacy_security_title, R.string.privacy_security) {
                 Text(

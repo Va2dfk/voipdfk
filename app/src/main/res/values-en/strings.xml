@@ -194,4 +194,33 @@
     </plurals>
     <string name="ringtone">Ringtone</string>
     <string name="ringtone_for">Ringtone for extension</string>
+    <!-- Text messages (XMPP) -->
+    <string name="messages">Messages</string>
+    <string name="me">Me</string>
+    <string name="messages_new_public">New message</string>
+    <string name="chat_simulation">SIMULATION — no real message</string>
+    <string name="chat_unavailable">Messaging unavailable, retrying automatically</string>
+    <string name="chat_auth_failed">Messaging: password rejected</string>
+    <string name="chat_connecting">Connecting to messaging…</string>
+    <string name="new_message">New message</string>
+    <string name="no_conversations">No conversations</string>
+    <string name="message_hint">Message</string>
+    <string name="send">Send</string>
+    <string name="write_message">Write a message</string>
+    <string name="status_sending">Sending…</string>
+    <string name="status_sent">Sent</string>
+    <string name="status_delivered">Delivered</string>
+    <string name="status_read">Read</string>
+    <string name="status_failed">Failed — tap to resend</string>
+    <string name="more_options">More options</string>
+    <string name="delete_conversation">Delete conversation</string>
+    <string name="block_extension">Block this extension</string>
+    <string name="block_confirm">Block extension %1$s? Its messages will no longer reach you.</string>
+    <string name="message_extension">Extension to write to</string>
+    <string name="message_counter">%1$d / %2$d</string>
+    <string name="settings_xmpp_server">Messaging server (XMPP)</string>
+    <string name="settings_xmpp_domain">XMPP domain (empty = default)</string>
+    <string name="settings_xmpp_port">XMPP port (empty = default)</string>
+    <string name="privacy_messages_title">Text messages</string>
+    <string name="privacy_messages">• Sent through the VOIPDFK server (pbx.voipdfk.com, port 5222, TLS-encrypted), with the same extension and password as calls.\n• The server keeps them for 3 months to deliver them to offline extensions and to your other devices.\n• The last 200 messages per conversation stay on the device; “Delete conversation” removes them from the device.\n• The other person sees when their message is delivered and read.</string>
 </resources>
