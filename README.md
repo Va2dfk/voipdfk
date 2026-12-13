@@ -33,4 +33,4 @@ https://voipdfk.com/confidentialite-android.php
 
 ## Licence
 
-GNU General Public License v2.0 — voir [LICENSE](LICENSE). L'application intègre PJSIP, distribué sous GPLv2.
+GNU General Public License, version 2 ou (à votre choix) toute version ultérieure (GPL-2.0-or-later) — voir [LICENSE](LICENSE). L'application intègre PJSIP, distribué sous GPLv2 ou ultérieure.
