@@ -5,6 +5,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
+import androidx.emoji2.bundled.BundledEmojiCompatConfig
+import androidx.emoji2.text.EmojiCompat
 import com.voipdfk.phone.chat.ChatClient
 import com.voipdfk.phone.chat.DemoChatClient
 import com.voipdfk.phone.chat.MessageRecorder
@@ -111,6 +113,8 @@ class VoipDfkApp : Application() {
     override fun onCreate() {
         super.onCreate()
         com.voipdfk.phone.diag.DiagnosticLog.installCrashRecorder(this)
+        // Initialiseur automatique retiré (manifeste) : police intégrée, seulement pour les émojis que le système ne sait pas afficher.
+        EmojiCompat.init(BundledEmojiCompatConfig(this).setReplaceAll(false))
         container = AppContainer(this)
     }
 }

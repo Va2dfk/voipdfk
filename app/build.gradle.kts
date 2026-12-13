@@ -119,6 +119,8 @@ dependencies {
     implementation(libs.smack.android.extensions)
     implementation(libs.smack.tcp)
     implementation(libs.smack.experimental)
+    // Police d'émojis intégrée (Android 7–11 n'affichent pas les émojis récents) ; aucun téléchargement.
+    implementation(libs.androidx.emoji2.bundled)
     testImplementation(libs.junit)
     testImplementation(libs.org.json) // org.json réel pour les tests JVM (android.jar n'a que des stubs)
     androidTestImplementation(platform(libs.androidx.compose.bom))

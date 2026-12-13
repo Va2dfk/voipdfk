@@ -45,6 +45,7 @@ androidx-car-app = { group = "androidx.car.app", name = "app", version.ref = "ca
 smack-android-extensions = { group = "org.igniterealtime.smack", name = "smack-android-extensions", version.ref = "smack" }
 smack-tcp = { group = "org.igniterealtime.smack", name = "smack-tcp", version.ref = "smack" }
 smack-experimental = { group = "org.igniterealtime.smack", name = "smack-experimental", version.ref = "smack" }
+androidx-emoji2-bundled = { group = "androidx.emoji2", name = "emoji2-bundled", version.ref = "emoji2" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]
