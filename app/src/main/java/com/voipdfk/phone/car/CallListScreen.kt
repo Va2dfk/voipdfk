@@ -4,6 +4,8 @@ import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.constraints.ConstraintManager
+import androidx.car.app.model.Action
+import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
@@ -15,7 +17,9 @@ import com.voipdfk.phone.R
 import com.voipdfk.phone.VoipDfkApp
 import com.voipdfk.phone.data.Contact
 import com.voipdfk.phone.data.DirectoryEntry
+import com.voipdfk.phone.data.QuickDialGroup
 import com.voipdfk.phone.data.QuickDials
+import com.voipdfk.phone.sip.BlfState
 import com.voipdfk.phone.sip.RegistrationState
 import com.voipdfk.phone.ui.components.registrationLabelRes
 import kotlinx.coroutines.flow.combine
@@ -25,15 +29,19 @@ import kotlinx.coroutines.launch
 class CallListScreen(carContext: CarContext) : Screen(carContext) {
     private val c = (carContext.applicationContext as VoipDfkApp).container
     private var items: List<CarDialItem>? = null // null = chargement
+    private var states: Map<String, BlfState> = emptyMap()
+    private var directory: List<Contact> = emptyList()
 
     init {
         lifecycleScope.launch {
             combine(c.contacts, c.prefs.blfExtensions, c.prefs.quickDials) { contacts, blf, quick ->
+                directory = contacts
                 val byExt = contacts.associateBy { it.entry.extension }
                 // Extension BLF absente de l'annuaire : affichée avec son numéro seul (comme l'onglet BLF).
                 CarDialList.items(quick, blf.map { byExt[it] ?: Contact(DirectoryEntry(it, "", ""), null, false, true) })
             }.collect { items = it; invalidate() }
         }
+        lifecycleScope.launch { c.engine.blfStates.collect { states = it; invalidate() } }
     }
 
     @Suppress("DEPRECATION") // setHeader exige l'API voiture 7 ; setTitle marche partout (minCarApiLevel 1).
@@ -41,7 +49,11 @@ class CallListScreen(carContext: CarContext) : Screen(carContext) {
         val title = carContext.getString(if (c.engine.isSimulated) R.string.simulation_banner else R.string.app_name)
         val all = items ?: return ListTemplate.Builder().setTitle(title).setLoading(true).build()
         val shown = all.take(listLimit())
-        val builder = ListTemplate.Builder().setTitle(title)
+        // « Clavier » : composer un numéro hors liste (clavier de l'auto, à l'arrêt seulement).
+        val keypad = Action.Builder().setTitle(carContext.getString(R.string.keypad))
+            .setIcon(carIcon(carContext, R.drawable.ic_car_dialpad))
+            .setOnClickListener { screenManager.push(CarDialScreen(carContext, directory, states, ::call)) }.build()
+        val builder = ListTemplate.Builder().setTitle(title).setActionStrip(ActionStrip.Builder().addAction(keypad).build())
         if (shown.isEmpty()) {
             return builder.setSingleList(ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.car_empty)).build()).build()
         }
@@ -58,7 +70,14 @@ class CallListScreen(carContext: CarContext) : Screen(carContext) {
 
     private fun row(item: CarDialItem): Row {
         val name = item.title ?: QuickDials.defaultLabels[item.number]?.let { carContext.getString(it) }
-        return Row.Builder().setTitle(name ?: item.number).apply { if (name != null) addText(item.number) }
+        // Contact : icône à la couleur de son état BLF (comme l'app) ; numéros rapides : icône de leur groupe, turquoise.
+        val image = when (item.section) {
+            null -> contactIcon(carContext, states[item.number])
+            QuickDialGroup.CONFERENCE -> carIcon(carContext, R.drawable.ic_car_groups)
+            QuickDialGroup.ALLSTAR -> carIcon(carContext, R.drawable.ic_car_antenna)
+            QuickDialGroup.RADIO -> carIcon(carContext, R.drawable.ic_car_radio)
+        }
+        return Row.Builder().setTitle(name ?: item.number).setImage(image).apply { if (name != null) addText(item.number) }
             .setOnClickListener { call(item.number) }.build()
     }
 

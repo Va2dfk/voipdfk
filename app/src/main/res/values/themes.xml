@@ -3,4 +3,11 @@
     <style name="Theme.VoipDFKPhone" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/voipdfk_night</item>
     </style>
+    <!-- Android Auto : couleur d'accent de l'app (boutons, éléments mis en avant). -->
+    <style name="CarAppTheme">
+        <item name="carColorPrimary">#43E5D4</item>
+        <item name="carColorPrimaryDark">#43E5D4</item>
+        <item name="carColorSecondary">#43E5D4</item>
+        <item name="carColorSecondaryDark">#43E5D4</item>
+    </style>
 </resources>

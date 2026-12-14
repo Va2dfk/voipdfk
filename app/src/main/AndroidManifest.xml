@@ -94,6 +94,10 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
+        <!-- Couleurs VOIPDFK (turquoise) pour l'écran de l'auto. -->
+        <meta-data
+            android:name="androidx.car.app.theme"
+            android:resource="@style/CarAppTheme" />
     </application>
 
 </manifest>

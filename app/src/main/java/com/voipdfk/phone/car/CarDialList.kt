@@ -15,6 +15,15 @@ object CarDialList {
         blf.map { CarDialItem(it.entry.extension, it.displayName.ifBlank { null }, null) } +
             quickDials.sortedBy { it.group.ordinal }.map { CarDialItem(it.number, it.label.ifBlank { null }, it.group) }
 
+    /** Contacts suggérés au clavier de l'auto : poste qui commence par le texte, ou indicatif/nom qui le contient. */
+    fun matches(contacts: List<Contact>, text: String, max: Int): List<Contact> {
+        val q = text.trim()
+        if (q.isEmpty()) return emptyList()
+        return contacts.filter {
+            it.entry.extension.startsWith(q) || it.entry.callsign.contains(q, true) || it.displayName.contains(q, true)
+        }.take(max)
+    }
+
     /** Jamais de faux appel : moteur réel présent et enregistré. */
     fun canCall(state: RegistrationState, engineAvailable: Boolean) =
         engineAvailable && state == RegistrationState.Registered

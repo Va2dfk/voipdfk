@@ -21,6 +21,13 @@ class CarDialListTest {
     }
     @Test fun customLabelKept() = assertEquals("Club",
         CarDialList.items(listOf(QuickDial(QuickDialGroup.RADIO, "1981", "Club")), emptyList()).single().title)
+    @Test fun matchesByExtensionPrefixOrName() {
+        val all = listOf(contact("1001", "VE2VB Benoît"), contact("1012", "VA2AGN Annie"), contact("2100", "Paul"))
+        assertEquals(listOf("1001", "1012"), CarDialList.matches(all, "10", 5).map { it.entry.extension })
+        assertEquals(listOf("1012"), CarDialList.matches(all, "annie", 5).map { it.entry.extension })
+        assertEquals(emptyList<Contact>(), CarDialList.matches(all, " ", 5))
+        assertEquals(1, CarDialList.matches(all, "10", 1).size)
+    }
     @Test fun cannotCallWhenEngineMissing() = assertFalse(CarDialList.canCall(RegistrationState.Registered, engineAvailable = false))
     @Test fun cannotCallWhenNotRegistered() = assertFalse(CarDialList.canCall(RegistrationState.Unregistered, engineAvailable = true))
     @Test fun canCallWhenRegistered() = assertTrue(CarDialList.canCall(RegistrationState.Registered, engineAvailable = true))
