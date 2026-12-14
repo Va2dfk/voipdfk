@@ -213,6 +213,8 @@
     <string name="voice_message">🎤 Voice message</string>
     <string name="voice_record">Record a voice message</string>
     <string name="voice_play">Play</string>
+    <string name="voice_stop">Stop</string>
+    <string name="voice_delete">Delete</string>
     <string name="voice_pause">Pause</string>
     <string name="voice_sending">Sending voice message…</string>
     <string name="voice_send_failed">Voice message could not be sent</string>

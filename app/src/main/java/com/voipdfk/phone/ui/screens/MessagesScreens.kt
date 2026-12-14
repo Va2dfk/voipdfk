@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.mutableIntStateOf
@@ -238,12 +240,14 @@ fun ConversationScreen(
     var recording by remember { mutableStateOf(false) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var micError by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) { onDispose { recorder.cancel() } }
+    // Enregistrement arrêté, en attente d'écoute puis d'envoi ou de suppression.
+    var recorded by remember { mutableStateOf<File?>(null) }
+    DisposableEffect(Unit) { onDispose { recorder.cancel(); recorded?.delete() } }
     LaunchedEffect(recording) { while (recording) { elapsed = recorder.elapsedMs; delay(200) } }
-    fun finishVoice() { recording = false; recorder.stop()?.let(onSendVoice) }
+    fun stopVoice() { recording = false; recorded = recorder.stop() }
     fun startVoice() {
         onClearVoiceError(); emojis = false; keyboard?.hide()
-        recording = recorder.start(onLimit = { finishVoice() })
+        recording = recorder.start(onLimit = { stopVoice() })
         micError = !recording
     }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) startVoice() else micError = true }
@@ -296,7 +300,14 @@ fun ConversationScreen(
             IconButton(onClick = { recording = false; recorder.cancel() }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
             Text("● " + formatDuration(elapsed / 1000) + " / " + formatDuration(Messages.VOICE_MAX_MS / 1000L),
                 Modifier.weight(1f), color = StatusBusy, fontWeight = FontWeight.SemiBold)
-            IconButton(onClick = { finishVoice() }) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), tint = Turquoise) }
+            IconButton(onClick = { stopVoice() }) { Icon(Icons.Filled.Stop, stringResource(R.string.voice_stop), tint = StatusBusy) }
+        } else if (recorded != null) Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val file = recorded!!
+            IconButton(onClick = { file.delete(); recorded = null }) { Icon(Icons.Filled.Delete, stringResource(R.string.voice_delete)) }
+            VoicePlayer(file.absolutePath, Modifier.weight(1f))
+            IconButton(onClick = { recorded = null; onSendVoice(file) }) {
+                Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.send), tint = Turquoise)
+            }
         } else Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             // Bouton émojis ↔ clavier : un seul des deux panneaux ouvert à la fois.
             IconButton(onClick = {
