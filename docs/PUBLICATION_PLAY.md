@@ -48,14 +48,18 @@ Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-pl
 ### 0.3.13
 
 `<fr-CA>`
-Nouveau : messages texte entre membres VOIPDFK (onglet Messages), avec accusés « Livré » et « Lu », et un bouton d'émojis.
+Nouveau : messages texte et vocaux (2 min) entre membres VOIPDFK, avec accusés « Livré » et « Lu » et émojis.
+Android Auto : clavier pour composer, couleurs, messages lus à voix haute et réponse dictée.
+Sonnerie au choix pour chaque contact.
 Pendant un appel, le nom du contact de l'annuaire s'affiche au lieu du seul numéro.
 Correctif : raccrocher un appel ne ferme plus l'application.
 Licence : GPLv2 ou ultérieure, code source sur GitHub.
 `</fr-CA>`
 
 `<en-US>`
-New: text messages between VOIPDFK members (Messages tab), with "Delivered" and "Read" receipts, and an emoji button.
+New: text and voice messages (2 min) between VOIPDFK members, with "Delivered" and "Read" receipts and emojis.
+Android Auto: keypad to dial, colors, messages read aloud and voice reply.
+Custom ringtone for each contact.
 During a call, the contact's directory name is shown instead of the number alone.
 Fix: hanging up no longer closes the app.
 License: GPLv2 or later, source code on GitHub.
