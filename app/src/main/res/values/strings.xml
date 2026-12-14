@@ -227,4 +227,6 @@
     <string name="settings_xmpp_port">Port XMPP (vide = défaut)</string>
     <string name="privacy_messages_title">Messages texte</string>
     <string name="privacy_messages">• Envoyés par le serveur VOIPDFK (pbx.voipdfk.com, port 5222, chiffré TLS), avec le même identifiant et mot de passe que les appels.\n• Le serveur les garde 3 mois pour les livrer aux postes hors ligne et sur vos autres appareils.\n• Les 200 derniers messages par conversation restent sur l\'appareil ; « Supprimer la conversation » les efface de l\'appareil.\n• Le correspondant voit quand son message est livré et lu.</string>
+    <string name="messages_reply">Répondre</string>
+    <string name="messages_mark_read">Marquer comme lu</string>
 </resources>

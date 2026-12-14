@@ -79,6 +79,11 @@
                 android:value="Maintient l'enregistrement SIP pour recevoir les appels VoIP (comme un téléphone IP)." />
         </service>
 
+        <!-- Actions des notifications de message (réponse dictée, lu) : non exporté. -->
+        <receiver
+            android:name=".chat.MessageActionReceiver"
+            android:exported="false" />
+
         <!-- Android Auto : liste d'appels sur l'écran de l'auto (Car App Library, catégorie appels). -->
         <service
             android:name=".car.VoipCarAppService"

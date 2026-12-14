@@ -2,4 +2,6 @@
 <!-- Exigé par Android Auto pour les apps de la Car App Library (capacité « template »). -->
 <automotiveApp>
     <uses name="template" />
+    <!-- Messages : notifications lues à voix haute par Android Auto, réponse dictée. -->
+    <uses name="notification" />
 </automotiveApp>

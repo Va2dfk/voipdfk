@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
+import androidx.core.app.RemoteInput
 import com.voipdfk.phone.MainActivity
 import com.voipdfk.phone.R
 import com.voipdfk.phone.data.Contact
@@ -118,6 +119,11 @@ class MessageRecorder(
         deleteConversation(peer)
     }
 
+    /** « Marquer comme lu » d'Android Auto ou de la montre (notification). */
+    fun markRead(peer: String) {
+        scope.launch { lock.withLock { markPeerRead(peer) } }
+    }
+
     /** Le marqueur « lu » est toujours envoyé (aucun réglage pour le désactiver). */
     private suspend fun markPeerRead(peer: String) {
         var lastUnread: TextMessage? = null
@@ -154,6 +160,9 @@ class MessageRecorder(
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(public)
             .setContentIntent(openIntent(app, peer))
+            // Android Auto lit le message à voix haute et propose ces deux actions (réponse dictée).
+            .addAction(replyAction(app, peer))
+            .addInvisibleAction(markReadAction(app, peer))
             .setAutoCancel(true)
             .build()
         app.getSystemService(NotificationManager::class.java).notify(peer, NOTIFICATION_ID, n)
@@ -178,6 +187,32 @@ class MessageRecorder(
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+
+        private fun actionIntent(context: Context, peer: String, action: String, mutable: Boolean): PendingIntent =
+            PendingIntent.getBroadcast(
+                context, (action + peer).hashCode(),
+                Intent(context, MessageActionReceiver::class.java).setAction(action).putExtra(MessageActionReceiver.EXTRA_PEER, peer),
+                // La réponse doit être modifiable (Android y ajoute le texte dicté) ; l'intent reste explicite.
+                PendingIntent.FLAG_UPDATE_CURRENT or if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE,
+            )
+
+        private fun replyAction(context: Context, peer: String) = NotificationCompat.Action.Builder(
+            R.drawable.ic_stat_voipdfk, context.getString(R.string.messages_reply),
+            actionIntent(context, peer, MessageActionReceiver.ACTION_REPLY, mutable = true),
+        )
+            .addRemoteInput(RemoteInput.Builder(MessageActionReceiver.KEY_REPLY).setLabel(context.getString(R.string.messages_reply)).build())
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .setShowsUserInterface(false)
+            .setAllowGeneratedReplies(true)
+            .build()
+
+        private fun markReadAction(context: Context, peer: String) = NotificationCompat.Action.Builder(
+            R.drawable.ic_stat_voipdfk, context.getString(R.string.messages_mark_read),
+            actionIntent(context, peer, MessageActionReceiver.ACTION_MARK_READ, mutable = false),
+        )
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
+            .setShowsUserInterface(false)
+            .build()
 
         fun createChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

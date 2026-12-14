@@ -225,4 +225,6 @@
     <string name="settings_xmpp_port">XMPP port (empty = default)</string>
     <string name="privacy_messages_title">Text messages</string>
     <string name="privacy_messages">• Sent through the VOIPDFK server (pbx.voipdfk.com, port 5222, TLS-encrypted), with the same extension and password as calls.\n• The server keeps them for 3 months to deliver them to offline extensions and to your other devices.\n• The last 200 messages per conversation stay on the device; “Delete conversation” removes them from the device.\n• The other person sees when their message is delivered and read.</string>
+    <string name="messages_reply">Reply</string>
+    <string name="messages_mark_read">Mark as read</string>
 </resources>
