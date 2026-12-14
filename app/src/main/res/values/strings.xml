@@ -211,7 +211,7 @@
     <string name="write_message">Écrire un message</string>
     <string name="emojis">Émojis</string>
     <string name="keyboard">Clavier</string>
-    <string name="typing">écrit…</string>
+    <string name="typing">%1$s écrit…</string>
     <string name="voice_message">🎤 Message vocal</string>
     <string name="voice_record">Enregistrer un message vocal</string>
     <string name="voice_play">Écouter</string>

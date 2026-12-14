@@ -209,7 +209,7 @@
     <string name="write_message">Write a message</string>
     <string name="emojis">Emojis</string>
     <string name="keyboard">Keyboard</string>
-    <string name="typing">typing…</string>
+    <string name="typing">%1$s is typing…</string>
     <string name="voice_message">🎤 Voice message</string>
     <string name="voice_record">Record a voice message</string>
     <string name="voice_play">Play</string>
