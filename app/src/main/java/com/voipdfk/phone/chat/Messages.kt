@@ -56,6 +56,16 @@ object Messages {
         return local.takeIf { l -> l.all { it in '0'..'9' } }
     }
 
+    /** « En train d'écrire » (XEP-0085) : (poste, écrit ?) ou null si la stanza n'en dit rien. */
+    fun typingOf(from: String?, state: String?, hasBody: Boolean, me: String, domain: String): Pair<String, Boolean>? {
+        val peer = from?.let { extOf(it, domain) }?.takeIf { it != me } ?: return null
+        return when {
+            hasBody -> peer to false // le message est arrivé : il n'écrit plus
+            state == null -> null
+            else -> peer to (state == "composing")
+        }
+    }
+
     /** Fusion sans doublon ; le statut le plus avancé et l'état « lu » l'emportent. Trié par heure. */
     fun merge(local: List<TextMessage>, incoming: List<TextMessage>): List<TextMessage> {
         val byId = LinkedHashMap<String, TextMessage>()
