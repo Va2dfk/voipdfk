@@ -209,6 +209,17 @@
     <string name="write_message">Write a message</string>
     <string name="emojis">Emojis</string>
     <string name="keyboard">Keyboard</string>
+    <string name="typing">%1$s is typing…</string>
+    <string name="voice_message">🎤 Voice message</string>
+    <string name="voice_record">Record a voice message</string>
+    <string name="voice_play">Play</string>
+    <string name="voice_stop">Stop</string>
+    <string name="voice_delete">Delete</string>
+    <string name="voice_pause">Pause</string>
+    <string name="voice_sending">Sending voice message…</string>
+    <string name="voice_send_failed">Voice message could not be sent</string>
+    <string name="voice_mic_unavailable">Microphone unavailable (permission denied or in use)</string>
+    <string name="voice_play_failed">Voice message unavailable (expired or offline)</string>
     <string name="status_sending">Sending…</string>
     <string name="status_sent">Sent</string>
     <string name="status_delivered">Delivered</string>

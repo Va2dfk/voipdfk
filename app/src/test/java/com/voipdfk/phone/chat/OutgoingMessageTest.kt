@@ -3,6 +3,8 @@ package com.voipdfk.phone.chat
 import org.jivesoftware.smackx.sid.element.OriginIdElement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OutgoingMessageTest {
@@ -14,5 +16,13 @@ class OutgoingMessageTest {
         assertEquals("salut", m.body)
         assertNotNull(m.getExtensionElement("request", "urn:xmpp:receipts"))
         assertNotNull(m.getExtensionElement("markable", "urn:xmpp:chat-markers:0"))
+        assertNull(m.getExtensionElement("x", "jabber:x:oob"))
+    }
+
+    @Test fun voiceMessageAnnouncesItsLinkToOtherClients() {
+        val url = "https://pbx.voipdfk.com:5281/file_share/a/voix.m4a"
+        val m = XmppChatClient.chatMessage("1000@pbx.voipdfk.com", url, "id-1", oobUrl = url)
+        assertEquals(url, m.body)
+        assertTrue(m.getExtensionElement("x", "jabber:x:oob").toXML().toString().contains("<url>$url</url>"))
     }
 }

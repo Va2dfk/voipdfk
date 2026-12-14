@@ -26,6 +26,10 @@ object Messages {
     const val MAX_BODY = 4000
     const val PER_PEER = 200
     const val TOTAL = 2000
+    /** Durée maximale d'un message vocal : 2 min ≈ 500 Ko en AAC 32 kbit/s. */
+    const val VOICE_MAX_MS = 120_000
+    const val VOICE_MIME = "audio/mp4"
+    private val VOICE_EXT = setOf("m4a", "aac", "ogg", "opus", "mp3")
 
     /** Propriétaire des messages stockés : un autre propriétaire efface la liste.
      *  Le mode démo a le sien, pour que ses messages SIMULATION ne se mêlent jamais aux vrais. */
@@ -54,6 +58,25 @@ object Messages {
         val local = bare.substring(0, at)
         if (!bare.substring(at + 1).equals(domain, ignoreCase = true)) return null
         return local.takeIf { l -> l.all { it in '0'..'9' } }
+    }
+
+    /** Message vocal : le texte est seulement un lien de partage de fichier de notre serveur. */
+    fun isVoice(body: String, domain: String): Boolean {
+        // Seulement notre serveur : lire un lien d'ailleurs révélerait l'adresse IP du téléphone.
+        val u = runCatching { java.net.URI(body) }.getOrNull() ?: return false
+        val path = u.rawPath.orEmpty()
+        return u.scheme == "https" && u.host.equals(domain, ignoreCase = true) &&
+            path.startsWith("/file_share/") && path.substringAfterLast('.').lowercase() in VOICE_EXT
+    }
+
+    /** « En train d'écrire » (XEP-0085) : (poste, écrit ?) ou null si la stanza n'en dit rien. */
+    fun typingOf(from: String?, state: String?, hasBody: Boolean, me: String, domain: String): Pair<String, Boolean>? {
+        val peer = from?.let { extOf(it, domain) }?.takeIf { it != me } ?: return null
+        return when {
+            hasBody -> peer to false // le message est arrivé : il n'écrit plus
+            state == null -> null
+            else -> peer to (state == "composing")
+        }
     }
 
     /** Fusion sans doublon ; le statut le plus avancé et l'état « lu » l'emportent. Trié par heure. */

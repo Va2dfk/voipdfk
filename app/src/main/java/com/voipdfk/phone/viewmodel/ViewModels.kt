@@ -2,6 +2,7 @@ package com.voipdfk.phone.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.voipdfk.phone.BuildConfig
 import com.voipdfk.phone.AppContainer
 import com.voipdfk.phone.blf.toggleBlf
 import com.voipdfk.phone.chat.Messages
@@ -160,7 +161,13 @@ class MessagesViewModel(private val c: AppContainer) : ViewModel() {
     /** Conversation demandée par une notification (consommée par la navigation). */
     val openRequest = c.messages.openRequest
 
+    val typing = c.chat.typing
+    val voiceUpload = c.messages.voiceUpload
+    val domain = state(c.prefs.settings.map { it.xmppDomainOverride.ifBlank { BuildConfig.XMPP_DOMAIN } }, BuildConfig.XMPP_DOMAIN)
+    fun sendVoice(peer: String, file: java.io.File) = c.messages.sendVoice(peer, file)
+    fun clearVoiceError() = c.messages.clearVoiceError()
     fun send(peer: String, text: String) = c.messages.send(peer, text)
+    fun setTyping(peer: String, composing: Boolean) = c.chat.sendTyping(peer, composing)
     fun resend(msg: TextMessage) = c.messages.resend(msg)
     fun setVisible(peer: String, visible: Boolean) =
         if (visible) c.messages.openConversation(peer) else c.messages.closeConversation(peer)

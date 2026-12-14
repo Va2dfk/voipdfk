@@ -211,6 +211,17 @@
     <string name="write_message">Écrire un message</string>
     <string name="emojis">Émojis</string>
     <string name="keyboard">Clavier</string>
+    <string name="typing">%1$s écrit…</string>
+    <string name="voice_message">🎤 Message vocal</string>
+    <string name="voice_record">Enregistrer un message vocal</string>
+    <string name="voice_play">Écouter</string>
+    <string name="voice_stop">Arrêter</string>
+    <string name="voice_delete">Supprimer</string>
+    <string name="voice_pause">Pause</string>
+    <string name="voice_sending">Envoi du message vocal…</string>
+    <string name="voice_send_failed">Échec de l\'envoi du message vocal</string>
+    <string name="voice_mic_unavailable">Micro indisponible (permission refusée ou déjà utilisé)</string>
+    <string name="voice_play_failed">Message vocal illisible (expiré ou hors ligne)</string>
     <string name="status_sending">Envoi…</string>
     <string name="status_sent">Envoyé</string>
     <string name="status_delivered">Livré</string>
