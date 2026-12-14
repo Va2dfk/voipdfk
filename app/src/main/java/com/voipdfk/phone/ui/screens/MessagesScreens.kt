@@ -219,8 +219,7 @@ fun ConversationScreen(
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.privacy_back)) }
             Column(Modifier.weight(1f)) {
                 Text(title.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (typing) Text(stringResource(R.string.typing), color = Turquoise, style = MaterialTheme.typography.bodySmall)
-                else title.detail?.let { Text(it, color = Turquoise, style = MaterialTheme.typography.bodySmall) }
+                title.detail?.let { Text(it, color = Turquoise, style = MaterialTheme.typography.bodySmall) }
             }
             IconButton(onClick = onCall) { Icon(Icons.Filled.Call, stringResource(R.string.call), tint = Turquoise) }
             Box {
@@ -245,6 +244,8 @@ fun ConversationScreen(
         ) {
             items(messages.asReversed(), key = { it.id }) { m -> Bubble(m, onResend) }
         }
+        if (typing) Text(stringResource(R.string.typing, title.name), Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            color = Turquoise, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             // Bouton émojis ↔ clavier : un seul des deux panneaux ouvert à la fois.
             IconButton(onClick = {
