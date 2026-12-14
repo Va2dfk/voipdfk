@@ -3,6 +3,8 @@ package com.voipdfk.phone.telecom
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import com.voipdfk.phone.chat.callerName
+import com.voipdfk.phone.data.Contact
 import android.os.Build
 import android.telecom.DisconnectCause
 import android.util.Log
@@ -32,7 +34,12 @@ import kotlinx.coroutines.launch
  * Construit seulement sur Android 8+ (voir AppContainer).
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class TelecomBridge(private val context: Context, private val engine: SipEngine, private val scope: CoroutineScope) {
+class TelecomBridge(
+    private val context: Context,
+    private val engine: SipEngine,
+    private val scope: CoroutineScope,
+    private val contacts: StateFlow<List<Contact>>,
+) {
     private lateinit var calls: CallsManager
     private var current: Declared? = null
 
@@ -97,7 +104,8 @@ class TelecomBridge(private val context: Context, private val engine: SipEngine,
     @SuppressLint("MissingPermission")
     private fun add(c: Declared, info: CallInfo) {
         val attributes = CallAttributesCompat(
-            TelecomSync.displayName(info, engine.isSimulated),
+            // Nom de l'annuaire (alias compris) : Android Auto affiche « VA2IX test » plutôt que « 1012 ».
+            TelecomSync.displayName(info.copy(remoteName = callerName(info.remoteNumber, info.remoteName, contacts.value)), engine.isSimulated),
             Uri.fromParts("sip", info.remoteNumber, null),
             if (info.direction == CallDirection.INCOMING) CallAttributesCompat.DIRECTION_INCOMING else CallAttributesCompat.DIRECTION_OUTGOING,
             CallAttributesCompat.CALL_TYPE_AUDIO_CALL,

@@ -18,6 +18,7 @@ import androidx.core.app.Person
 import com.voipdfk.phone.MainActivity
 import com.voipdfk.phone.R
 import com.voipdfk.phone.VoipDfkApp
+import com.voipdfk.phone.chat.callerName
 import com.voipdfk.phone.settings.AppLanguage
 import com.voipdfk.phone.sip.CallInfo
 import com.voipdfk.phone.sip.CallStatus
@@ -177,7 +178,9 @@ class SipForegroundService : Service() {
     /** CallStyle exigé par Android pour un appel déclaré à Telecom ; le nom porte « SIMULATION » en démo. */
     private fun callNotification(call: CallInfo): Notification {
         val sim = (application as VoipDfkApp).container.engine.isSimulated
-        val person = Person.Builder().setName(TelecomSync.displayName(call, sim)).setImportant(true).build()
+        val c = (application as VoipDfkApp).container
+        val named = call.copy(remoteName = callerName(call.remoteNumber, call.remoteName, c.callContacts.value))
+        val person = Person.Builder().setName(TelecomSync.displayName(named, sim)).setImportant(true).build()
         val ringing = call.status == CallStatus.RINGING_IN
         val b = NotificationCompat.Builder(this, if (ringing) CHANNEL_CALLS else CHANNEL_STATUS)
             .setSmallIcon(R.drawable.ic_stat_voipdfk)

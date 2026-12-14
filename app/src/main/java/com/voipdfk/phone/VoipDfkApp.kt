@@ -29,6 +29,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import com.voipdfk.phone.data.Contact
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -66,7 +69,9 @@ class AppContainer(val app: Application) {
         }
     val messages = MessageRecorder(app, chat, prefs, contacts, scope)
     /** Appels visibles par Android Auto, montres et casques (Android 8+). */
-    val telecom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) TelecomBridge(app, engine, scope) else null
+    /** Dernier annuaire connu, pour nommer l'appel hors de l'interface (Android Auto, notification). */
+    val callContacts: StateFlow<List<Contact>> = contacts.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val telecom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) TelecomBridge(app, engine, scope, callContacts) else null
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) telecom?.start()
