@@ -208,8 +208,9 @@ class XmppChatClient(private val context: Context) : ChatClient {
     }
 
     private fun onStanza(m: Message, archiveId: String?) {
-        val chatState = m.getExtension(ChatStateExtension::class.java)?.chatState?.name
-        Messages.typingOf(m.from?.toString(), chatState, m.body != null, me, domain)?.let { (peer, on) -> io.launch { setTyping(peer, on) } }
+        // L'indicateur « écrit » ne doit jamais empêcher la réception d'un message.
+        runCatching { Messages.typingOf(m.from?.toString(), chatStateOf(m), m.body != null, me, domain) }
+            .getOrNull()?.let { (peer, on) -> io.launch { setTyping(peer, on) } }
         val time = DelayInformationManager.getDelayTimestamp(m)?.time ?: System.currentTimeMillis()
         // stanza-id accepté seulement s'il est posé par notre propre archive (XEP-0359, attribut « by »).
         val serverId = archiveId ?: m.getExtensions(StanzaIdElement::class.java)
@@ -343,6 +344,11 @@ class XmppChatClient(private val context: Context) : ChatClient {
     }
 
     companion object {
+        /** État XEP-0085 (« composing », « paused »…) ou null. */
+        internal fun chatStateOf(m: Message): String? =
+            // Pas getExtension(Class) : ChatStateExtension n'a pas de QNAME et Smack lève une exception.
+            m.extensions.firstOrNull { it.namespace == ChatStateExtension.NAMESPACE }?.elementName
+
         /** Message 1:1 : id de stanza = origin-id = id renvoyé par send(), marquable, accusé demandé. */
         internal fun chatMessage(toJid: String, body: String, id: String, oobUrl: String? = null): Message {
             val builder = StanzaBuilder.buildMessage(id)
