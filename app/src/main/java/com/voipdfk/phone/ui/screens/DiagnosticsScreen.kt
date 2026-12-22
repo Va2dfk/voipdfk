@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.voipdfk.phone.R
+import com.voipdfk.phone.VoipDfkApp
 import com.voipdfk.phone.diag.DiagnosticLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -50,7 +51,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var report by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(refresh) {
         report = null
-        report = withContext(Dispatchers.IO) { DiagnosticLog.report(context) }
+        report = withContext(Dispatchers.IO) { DiagnosticLog.report(context, (context.applicationContext as VoipDfkApp).container.chat.state.value) }
     }
 
     Column(Modifier.fillMaxSize()) {

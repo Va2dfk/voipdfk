@@ -16,7 +16,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jivesoftware.smack.ConnectionConfiguration
 import org.jivesoftware.smack.ConnectionListener
+import org.jivesoftware.smack.Smack
 import org.jivesoftware.smack.SmackConfiguration
+import org.jivesoftware.smack.SmackException
 import org.jivesoftware.smack.XMPPConnection
 import org.jivesoftware.smack.android.AndroidSmackInitializer
 import org.jivesoftware.smack.filter.StanzaTypeFilter
@@ -26,6 +28,9 @@ import org.jivesoftware.smack.packet.StanzaBuilder
 import org.jivesoftware.smack.sasl.SASLErrorException
 import org.jivesoftware.smack.tcp.XMPPTCPConnection
 import org.jivesoftware.smack.tcp.XMPPTCPConnectionConfiguration
+import org.jivesoftware.smack.util.DNSUtil
+import org.jivesoftware.smack.util.dns.DNSResolver
+import org.jivesoftware.smack.util.rce.RemoteConnectionEndpointLookupFailure
 import org.jivesoftware.smackx.blocking.BlockingCommandManager
 import org.jivesoftware.smackx.carbons.CarbonManager
 import org.jivesoftware.smackx.chatstates.ChatState as XmppChatState
@@ -41,12 +46,30 @@ import org.jivesoftware.smackx.receipts.DeliveryReceiptRequest
 import org.jivesoftware.smackx.sid.element.OriginIdElement
 import org.jivesoftware.smackx.sid.element.StanzaIdElement
 import org.jxmpp.jid.impl.JidCreate
+import org.minidns.dnsname.DnsName
+import org.minidns.record.SRV
 import java.io.File
 import java.net.HttpURLConnection
 import java.util.UUID
 import java.util.logging.Level
 import java.util.logging.Logger
 import kotlin.math.min
+
+/**
+ * DNS du téléphone (InetAddress, implémentation de base de Smack). Par défaut Smack interroge lui-même des serveurs
+ * sur le port 53 : échec sur un réseau qui le bloque, alors que le reste de l'app fonctionne.
+ */
+internal object SystemDnsResolver : DNSResolver(false) {
+    fun install() {
+        Smack.ensureInitialized() // sinon cette initialisation, faite à la première connexion, remet le résolveur de Smack
+        DNSUtil.setDNSResolver(this)
+    }
+
+    // Hôte et port toujours fournis : pas d'enregistrement SRV.
+    override fun lookupSrvRecords0(
+        name: DnsName, failures: MutableList<RemoteConnectionEndpointLookupFailure>, mode: ConnectionConfiguration.DnssecMode,
+    ): Collection<SRV> = emptyList()
+}
 
 /**
  * Client XMPP réel (Smack) : TLS obligatoire avec vérification normale du certificat.
@@ -77,6 +100,7 @@ class XmppChatClient(private val context: Context) : ChatClient {
         SmackConfiguration.DEBUG = false // le débogueur afficherait le flux XML, authentification SASL comprise
         QUIET_LOGGERS.forEach { it.level = Level.OFF }
         AndroidSmackInitializer.initialize(context)
+        SystemDnsResolver.install()
         DeliveryReceiptManager.setDefaultAutoReceiptMode(DeliveryReceiptManager.AutoReceiptMode.always)
     }
 
@@ -127,7 +151,7 @@ class XmppChatClient(private val context: Context) : ChatClient {
                     io.launch { if (conn === c) onLoggedIn(resumed) }
                 }
                 override fun connectionClosedOnError(e: Exception) {
-                    io.launch { if (conn === c && !c.isAuthenticated) scheduleRetry(e.javaClass.simpleName) }
+                    io.launch { if (conn === c && !c.isAuthenticated) scheduleRetry(reasonOf(e)) }
                 }
             })
             CarbonManager.getInstanceFor(this).addCarbonCopyReceivedListener { _, carbon, _ ->
@@ -141,6 +165,8 @@ class XmppChatClient(private val context: Context) : ChatClient {
         val c = conn ?: return
         state.value = ChatState.Connecting
         try {
+            // Essai précédent resté à moitié ouvert (délai dépassé pendant la connexion) : repartir d'un socket neuf.
+            if (c.isConnected && !c.isAuthenticated) c.instantShutdown()
             if (!c.isConnected) c.connect()
             if (!c.isAuthenticated) c.login()
         } catch (e: SASLErrorException) {
@@ -148,8 +174,8 @@ class XmppChatClient(private val context: Context) : ChatClient {
             close()
             state.value = ChatState.AuthFailed
         } catch (e: Exception) {
-            Log.w(TAG, "XMPP : connexion impossible (${e.javaClass.simpleName})")
-            scheduleRetry(e.javaClass.simpleName)
+            Log.w(TAG, "XMPP : connexion impossible (${reasonOf(e)})")
+            scheduleRetry(reasonOf(e))
         }
     }
 
@@ -315,7 +341,15 @@ class XmppChatClient(private val context: Context) : ChatClient {
     }
 
     override fun setActive(foreground: Boolean) {
-        io.launch { this@XmppChatClient.foreground = foreground; conn?.let { applyActive(it) } }
+        io.launch {
+            this@XmppChatClient.foreground = foreground
+            conn?.let { applyActive(it) }
+            // L'utilisateur regarde l'app : ne pas le faire attendre la fin du délai (jusqu'à 15 min).
+            if (foreground && state.value is ChatState.Unavailable) {
+                retryJob?.cancel()
+                attempt()
+            }
+        }
     }
 
     private fun applyActive(c: XMPPTCPConnection) {
@@ -344,6 +378,11 @@ class XmppChatClient(private val context: Context) : ChatClient {
     }
 
     companion object {
+        /** Cause courte pour le journal ; le détail (hôte, port, erreur réseau) seulement si le serveur est injoignable. */
+        internal fun reasonOf(e: Throwable): String =
+            if (e is SmackException.EndpointConnectionException) "${e.javaClass.simpleName} : ${e.message}".take(300)
+            else generateSequence(e) { it.cause }.take(4).joinToString(" ← ") { it.javaClass.simpleName }
+
         /** État XEP-0085 (« composing », « paused »…) ou null. */
         internal fun chatStateOf(m: Message): String? =
             // Pas getExtension(Class) : ChatStateExtension n'a pas de QNAME et Smack lève une exception.
