@@ -159,7 +159,7 @@
     <string name="privacy_sip_title">SIP credentials</string>
     <string name="privacy_sip">• Used only to sign you in to the VOIPDFK server.\n• If you remember them, they are encrypted on the device (AES-256, key protected by Android) and excluded from backups.</string>
     <string name="privacy_voice_title">Calls and voice</string>
-    <string name="privacy_voice">• The microphone is used only during a call. No call is recorded.\n• The history of the last 200 calls stays on the device.\n• A connected device (Android Auto, watch, headset) may show the other party\'s name and number.</string>
+    <string name="privacy_voice">• The microphone is used only during a call or while you record a voice message. No call is recorded.\n• The history of the last 200 calls stays on the device.\n• A connected device (Android Auto, watch, headset) may show the other party\'s name and number.</string>
     <string name="privacy_directory_title">Directory</string>
     <string name="privacy_directory">• The VOIPDFK directory is downloaded from services.voipdfk.com and kept on the device.\n• Your favorites, aliases and watched contacts stay on the device.</string>
     <string name="privacy_security_title">Security</string>
@@ -234,8 +234,8 @@
     <string name="settings_xmpp_server">Messaging server (XMPP)</string>
     <string name="settings_xmpp_domain">XMPP domain (empty = default)</string>
     <string name="settings_xmpp_port">XMPP port (empty = default)</string>
-    <string name="privacy_messages_title">Text messages</string>
-    <string name="privacy_messages">• Sent through the VOIPDFK server (pbx.voipdfk.com, port 5222, TLS-encrypted), with the same extension and password as calls.\n• The server keeps them for 3 months to deliver them to offline extensions and to your other devices.\n• The last 200 messages per conversation stay on the device; “Delete conversation” removes them from the device.\n• The other person sees when their message is delivered and read.</string>
+    <string name="privacy_messages_title">Text and voice messages</string>
+    <string name="privacy_messages">• Sent through the VOIPDFK server (pbx.voipdfk.com, TLS-encrypted connection), with the same extension and password as calls.\n• The server keeps them for 3 months to deliver them to offline extensions and to your other devices.\n• The last 200 messages per conversation stay on the device; “Delete conversation” removes them from the device.\n• A voice message (2 min maximum) is sent only when you tap Send.\n• The other person sees when their message is delivered and read.</string>
     <string name="messages_reply">Reply</string>
     <string name="messages_mark_read">Mark as read</string>
 </resources>

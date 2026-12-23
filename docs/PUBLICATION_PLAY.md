@@ -45,6 +45,22 @@ Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-pl
 
 ## Notes de version (« Quoi de neuf », 500 caractères max par langue)
 
+### 0.3.14
+
+Code 23 = Alpha (avec Android Auto) ; code 22 = public, sans Android Auto (branche `release/0.3.14-play`). Mêmes notes pour les deux.
+
+`<fr-CA>`
+Correctif : la messagerie se reconnecte dès que vous ouvrez l'application, au lieu de rester « indisponible » plusieurs minutes.
+La messagerie utilise maintenant le DNS du téléphone, pour mieux fonctionner sur les réseaux Wi-Fi restrictifs.
+Journal de diagnostic plus clair : l'état de la messagerie et la cause d'une panne sont affichés en haut.
+`</fr-CA>`
+
+`<en-US>`
+Fix: messaging reconnects as soon as you open the app, instead of staying "unavailable" for several minutes.
+Messaging now uses the phone's DNS, to work better on restrictive Wi-Fi networks.
+Clearer diagnostic log: the messaging status and the cause of a problem are shown at the top.
+`</en-US>`
+
 ### 0.3.13
 
 `<fr-CA>`
