@@ -47,7 +47,9 @@ Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-pl
 
 ### 0.3.14
 
-Code 23 = Alpha (avec Android Auto) ; code 22 = public, sans Android Auto (branche `release/0.3.14-play`). Mêmes notes pour les deux.
+Code 23 = Alpha (avec Android Auto) ; code 22 = public, sans Android Auto (branche `release/0.3.14-play`). La 0.3.13 publique (20) est restée en brouillon : les notes publiques reprennent donc ses nouveautés.
+
+Alpha (23) :
 
 `<fr-CA>`
 Correctif : la messagerie se reconnecte dès que vous ouvrez l'application, au lieu de rester « indisponible » plusieurs minutes.
@@ -59,6 +61,26 @@ Journal de diagnostic plus clair : l'état de la messagerie et la cause d'une pa
 Fix: messaging reconnects as soon as you open the app, instead of staying "unavailable" for several minutes.
 Messaging now uses the phone's DNS, to work better on restrictive Wi-Fi networks.
 Clearer diagnostic log: the messaging status and the cause of a problem are shown at the top.
+`</en-US>`
+
+Public (22) :
+
+`<fr-CA>`
+Nouveau : messages texte et vocaux (2 min) entre membres VOIPDFK, avec accusés « Livré » et « Lu » et émojis.
+Sonnerie au choix pour chaque contact.
+Pendant un appel, le nom du contact de l'annuaire s'affiche au lieu du seul numéro.
+Correctif : raccrocher un appel ne ferme plus l'application.
+Journal de diagnostic plus clair.
+Licence : GPLv2 ou ultérieure, code source sur GitHub.
+`</fr-CA>`
+
+`<en-US>`
+New: text and voice messages (2 min) between VOIPDFK members, with "Delivered" and "Read" receipts and emojis.
+Custom ringtone for each contact.
+During a call, the contact's directory name is shown instead of the number alone.
+Fix: hanging up no longer closes the app.
+Clearer diagnostic log.
+License: GPLv2 or later, source code on GitHub.
 `</en-US>`
 
 ### 0.3.13
