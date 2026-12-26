@@ -125,6 +125,7 @@ dependencies {
     implementation(libs.androidx.emoji2.emojipicker)
     testImplementation(libs.junit)
     testImplementation(libs.org.json) // org.json réel pour les tests JVM (android.jar n'a que des stubs)
+    testImplementation(libs.smack.xmlparser.stax) // XmlPull n'est qu'un stub dans android.jar
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

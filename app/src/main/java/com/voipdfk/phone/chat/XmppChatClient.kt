@@ -85,6 +85,7 @@ class XmppChatClient(private val context: Context) : ChatClient {
 
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private var conn: XMPPTCPConnection? = null
+    private var newConnection: (() -> XMPPTCPConnection)? = null
     private var me = ""
     private var domain = ""
     private var lastArchiveId: String? = null
@@ -111,7 +112,8 @@ class XmppChatClient(private val context: Context) : ChatClient {
             this@XmppChatClient.domain = domain
             this@XmppChatClient.lastArchiveId = lastArchiveId
             failures = 0
-            conn = build(ext, password, domain, port)
+            newConnection = { build(ext, password, domain, port) }
+            conn = newConnection?.invoke()
             attempt()
         }
     }
@@ -129,6 +131,7 @@ class XmppChatClient(private val context: Context) : ChatClient {
         retryJob = null
         conn?.let { c -> runCatching { c.disconnect() } }
         conn = null
+        newConnection = null
     }
 
     @SuppressLint("HardwareIds")
@@ -162,11 +165,15 @@ class XmppChatClient(private val context: Context) : ChatClient {
 
     /** Une tentative de connexion ; refus du mot de passe = arrêt définitif (fail2ban). */
     private suspend fun attempt() {
-        val c = conn ?: return
+        var c = conn ?: return
         state.value = ChatState.Connecting
         try {
-            // Essai précédent resté à moitié ouvert (délai dépassé pendant la connexion) : repartir d'un socket neuf.
-            if (c.isConnected && !c.isAuthenticated) c.instantShutdown()
+            if (!reusable(c)) {
+                // Session neuve : les messages manqués reviennent par l'archive (catchUp).
+                Log.i(TAG, "XMPP : connexion morte remplacée")
+                c = newConnection?.invoke() ?: return
+                conn = c
+            }
             if (!c.isConnected) c.connect()
             if (!c.isAuthenticated) c.login()
         } catch (e: SASLErrorException) {
@@ -378,6 +385,15 @@ class XmppChatClient(private val context: Context) : ChatClient {
     }
 
     companion object {
+        /**
+         * Ferme un essai resté à moitié ouvert ; faux si [c] est inutilisable. Smack 4.4.8 : après une coupure avec
+         * reprise prévue (XEP-0198), un essai raté laisse isConnected à vrai pour toujours, même après instantShutdown().
+         */
+        internal fun reusable(c: XMPPTCPConnection): Boolean {
+            if (c.isConnected && !c.isAuthenticated) c.instantShutdown()
+            return !c.isConnected || c.isAuthenticated
+        }
+
         /** Cause courte pour le journal ; le détail (hôte, port, erreur réseau) seulement si le serveur est injoignable. */
         internal fun reasonOf(e: Throwable): String =
             if (e is SmackException.EndpointConnectionException) "${e.javaClass.simpleName} : ${e.message}".take(300)
