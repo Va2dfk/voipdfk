@@ -45,6 +45,18 @@ Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-pl
 
 ## Notes de version (« Quoi de neuf », 500 caractères max par langue)
 
+### 0.3.15
+
+Code 25 = Alpha (avec Android Auto) ; code 24 = public, sans Android Auto (branche `release/0.3.15-play`). Mêmes notes pour les deux.
+
+`<fr-CA>`
+Correctif : après une coupure de réseau, la messagerie pouvait rester « indisponible » jusqu'à une déconnexion manuelle. Elle se reconnecte maintenant toute seule.
+`</fr-CA>`
+
+`<en-US>`
+Fix: after a network drop, messaging could stay "unavailable" until you signed out and back in. It now reconnects on its own.
+`</en-US>`
+
 ### 0.3.14
 
 Code 23 = Alpha (avec Android Auto) ; code 22 = public, sans Android Auto (branche `release/0.3.14-play`). La 0.3.13 publique (20) est restée en brouillon : les notes publiques reprennent donc ses nouveautés.
