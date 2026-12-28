@@ -17,6 +17,8 @@ data class TextMessage(
     val time: Long,
     val status: MsgStatus,
     val read: Boolean,
+    /** Wizz (XEP-0224) : fait trembler la conversation à la réception. */
+    val wizz: Boolean = false,
 )
 
 data class Conversation(val peer: String, val last: TextMessage, val unread: Int)
@@ -28,6 +30,11 @@ object Messages {
     const val TOTAL = 2000
     /** Durée maximale d'un message vocal : 2 min ≈ 500 Ko en AAC 32 kbit/s. */
     const val VOICE_MAX_MS = 120_000
+    /** Texte d'un Wizz pour les applications qui ne connaissent pas XEP-0224 ; la nôtre affiche le sien, traduit. */
+    const val WIZZ_BODY = "Wizz !"
+    /** Un Wizz par poste pendant ce délai, à l'envoi comme à la réception. */
+    const val WIZZ_COOLDOWN_MS = 10_000L
+    private const val WIZZ_MAX_AGE_MS = 60_000L
     const val VOICE_MIME = "audio/mp4"
     private val VOICE_EXT = setOf("m4a", "aac", "ogg", "opus", "mp3")
 
@@ -47,6 +54,13 @@ object Messages {
         val end = if (bi.isBoundary(MAX_BODY)) MAX_BODY else bi.preceding(MAX_BODY)
         return s.substring(0, end).trimEnd()
     }
+
+    /** Ce Wizz reçu doit-il trembler et sonner ? Non s'il arrive en retard ou trop tôt après le précédent ([last]). */
+    fun wizzAlerts(sentAt: Long, last: Long?, now: Long): Boolean =
+        now - sentAt < WIZZ_MAX_AGE_MS && (last == null || now - last !in 0 until WIZZ_COOLDOWN_MS)
+
+    /** Texte affiché d'un Wizz : [label], suivi du texte qu'une autre application y aurait joint. */
+    fun wizzText(m: TextMessage, label: String) = if (m.body == WIZZ_BODY) label else "$label\n${m.body}"
 
     fun jidOf(ext: String, domain: String) = "$ext@$domain"
 
@@ -107,7 +121,7 @@ object Messages {
 
     fun toJson(list: List<TextMessage>): String = JSONArray(list.map {
         JSONObject().put("i", it.id).put("p", it.peer).put("b", it.body).put("o", it.outgoing)
-            .put("t", it.time).put("s", it.status.name).put("r", it.read)
+            .put("t", it.time).put("s", it.status.name).put("r", it.read).put("w", it.wizz)
     }).toString()
 
     fun fromJson(raw: String): List<TextMessage> = runCatching {
@@ -115,7 +129,7 @@ object Messages {
         (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             TextMessage(o.getString("i"), o.getString("p"), o.getString("b"), o.getBoolean("o"),
-                o.getLong("t"), MsgStatus.valueOf(o.getString("s")), o.getBoolean("r"))
+                o.getLong("t"), MsgStatus.valueOf(o.getString("s")), o.getBoolean("r"), o.optBoolean("w"))
         }
     }.getOrDefault(emptyList())
 }
@@ -133,6 +147,7 @@ data class StanzaFields(
     val displayedFor: String?,
     val isError: Boolean,
     val time: Long,
+    val attention: Boolean = false,
 )
 
 /** Pur : stanza → événements. Rien pour un autre domaine, une partie locale non numérique ou un message vide. */
@@ -152,11 +167,12 @@ fun stanzaToEvents(f: StanzaFields, me: String, domain: String): List<ChatEvent>
         f.displayedFor?.let { events += ChatEvent.Status(it, MsgStatus.READ, fromExt) }
     }
     val body = f.body?.let { Messages.cleanMessage(it) }.orEmpty()
+        .ifEmpty { if (f.attention) Messages.WIZZ_BODY else "" } // d'autres applications envoient le signal seul
     if (body.isNotEmpty()) {
         val id = f.originId ?: f.stanzaId ?: f.id ?: "$peer-${f.time}-${body.hashCode()}"
         // Horodatage <delay> fourni par l'expéditeur : jamais dans le futur.
         events += ChatEvent.Received(TextMessage(id, peer, body, outgoing, minOf(f.time, System.currentTimeMillis()),
-            if (outgoing) MsgStatus.SENT else MsgStatus.RECEIVED, read = outgoing))
+            if (outgoing) MsgStatus.SENT else MsgStatus.RECEIVED, read = outgoing, wizz = f.attention))
     }
     return events
 }

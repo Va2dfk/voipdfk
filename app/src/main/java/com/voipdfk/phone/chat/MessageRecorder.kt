@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
@@ -18,9 +19,12 @@ import com.voipdfk.phone.R
 import com.voipdfk.phone.data.Contact
 import com.voipdfk.phone.data.PreferencesRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -43,6 +47,12 @@ class MessageRecorder(
     /** Conversation à ouvrir, demandée par un clic sur une notification. */
     val openRequest = MutableStateFlow<String?>(null)
     val voiceUpload = MutableStateFlow(VoiceUpload.IDLE)
+    /** Wizz à montrer dans la conversation ouverte (poste). */
+    val wizz = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    /** Postes à qui on vient d'envoyer un Wizz : bouton grisé. */
+    val wizzCooldown = MutableStateFlow(emptySet<String>())
+    /** Dernier Wizz signalé par poste ; sous [lock]. */
+    private val lastWizz = mutableMapOf<String, Long>()
     /** Conversation visible (écran au premier plan), null sinon. */
     private var openPeer: String? = null
 
@@ -54,7 +64,7 @@ class MessageRecorder(
     private suspend fun handle(e: ChatEvent) {
         when (e) {
             is ChatEvent.Received -> {
-                store(listOf(e.msg))
+                store(listOf(e.msg), live = true)
                 e.archiveId?.let { prefs.setLastMamId(it) }
             }
             is ChatEvent.History -> {
@@ -71,26 +81,41 @@ class MessageRecorder(
     }
 
     /** Fusionne ; seuls les messages reçus vraiment nouveaux sont marqués lus ou notifiés. */
-    private suspend fun store(incoming: List<TextMessage>) {
+    private suspend fun store(incoming: List<TextMessage>, live: Boolean = false) {
         var fresh = emptyList<TextMessage>()
         prefs.updateMessages { local ->
             val known = local.mapTo(HashSet()) { it.id }
             fresh = incoming.filter { !it.outgoing && !it.read && it.id !in known }
             Messages.merge(local, incoming)
         }
-        for (peer in fresh.map { it.peer }.distinct()) {
-            if (peer == openPeer) markPeerRead(peer) else notifyPeer(peer)
+        for ((peer, list) in fresh.groupBy { it.peer }) {
+            val wizzes = list.filter { it.wizz }
+            val now = System.currentTimeMillis()
+            val alert = live && wizzes.any { Messages.wizzAlerts(it.time, lastWizz[peer], now) }
+            if (alert) lastWizz[peer] = now
+            if (peer == openPeer) {
+                markPeerRead(peer)
+                if (alert) { wizz.tryEmit(peer); WizzAlert.play(app) }
+            } else notifyPeer(peer, wizz = alert, silent = live && !alert && wizzes.isNotEmpty())
         }
     }
 
-    fun send(peer: String, text: String) {
+    /** Sans effet pendant [Messages.WIZZ_COOLDOWN_MS] après le précédent au même poste. */
+    fun sendWizz(peer: String) {
+        if (peer in wizzCooldown.value) return
+        wizzCooldown.update { it + peer }
+        scope.launch { delay(Messages.WIZZ_COOLDOWN_MS); wizzCooldown.update { it - peer } }
+        send(peer, Messages.WIZZ_BODY, wizz = true)
+    }
+
+    fun send(peer: String, text: String, wizz: Boolean = false) {
         val body = Messages.cleanMessage(text)
         if (body.isEmpty()) return
         scope.launch {
             lock.withLock {
-                val id = chat.send(peer, body)
+                val id = chat.send(peer, body, wizz)
                 prefs.updateMessages {
-                    Messages.merge(it, listOf(TextMessage(id, peer, body, true, System.currentTimeMillis(), MsgStatus.SENDING, true)))
+                    Messages.merge(it, listOf(TextMessage(id, peer, body, true, System.currentTimeMillis(), MsgStatus.SENDING, true, wizz)))
                 }
             }
         }
@@ -112,9 +137,10 @@ class MessageRecorder(
 
     /** Échec → appui : le message est retiré puis renvoyé (nouvel id). */
     fun resend(msg: TextMessage) {
+        if (msg.wizz && msg.peer in wizzCooldown.value) return
         scope.launch {
             lock.withLock { prefs.updateMessages { list -> list.filterNot { it.id == msg.id } } }
-            send(msg.peer, msg.body)
+            if (msg.wizz) sendWizz(msg.peer) else send(msg.peer, msg.body)
         }
     }
 
@@ -154,7 +180,7 @@ class MessageRecorder(
         cancelNotification(peer)
     }
 
-    private suspend fun notifyPeer(peer: String) {
+    private suspend fun notifyPeer(peer: String, wizz: Boolean, silent: Boolean) {
         if (Build.VERSION.SDK_INT >= 33 &&
             app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val unread = prefs.messages.first().filter { it.peer == peer && !it.outgoing && !it.read }.sortedBy { it.time }
@@ -165,15 +191,20 @@ class MessageRecorder(
         if (chat.isSimulated) style.setConversationTitle(app.getString(R.string.chat_simulation))
         val domain = prefs.settings.first().xmppDomainOverride.ifBlank { BuildConfig.XMPP_DOMAIN }
         unread.takeLast(6).forEach {
-            val text = if (Messages.isVoice(it.body, domain)) app.getString(R.string.voice_message) else it.body
+            val text = when {
+                it.wizz -> Messages.wizzText(it, app.getString(R.string.wizz_notification))
+                Messages.isVoice(it.body, domain) -> app.getString(R.string.voice_message)
+                else -> it.body
+            }
             style.addMessage(text, it.time, sender)
         }
         // Écran verrouillé : ni l'expéditeur ni le texte.
-        val public = NotificationCompat.Builder(app, CHANNEL)
+        val channel = if (wizz) WIZZ_CHANNEL else CHANNEL
+        val public = NotificationCompat.Builder(app, channel)
             .setSmallIcon(R.drawable.ic_stat_voipdfk)
             .setContentTitle(app.getString(R.string.messages_new_public))
             .build()
-        val n = NotificationCompat.Builder(app, CHANNEL)
+        val n = NotificationCompat.Builder(app, channel)
             .setSmallIcon(R.drawable.ic_stat_voipdfk)
             .setStyle(style)
             .setSubText(title.detail)
@@ -187,6 +218,9 @@ class MessageRecorder(
             .addAction(replyAction(app, peer))
             .addInvisibleAction(markReadAction(app, peer))
             .setAutoCancel(true)
+            .setSilent(silent)
+            // Android 7 : pas de canal, le son et la vibration vont sur la notification.
+            .apply { if (wizz) setSound(WizzAlert.soundUri(app), AudioManager.STREAM_NOTIFICATION).setVibrate(WizzAlert.PATTERN) }
             .build()
         app.getSystemService(NotificationManager::class.java).notify(peer, NOTIFICATION_ID, n)
     }
@@ -196,6 +230,7 @@ class MessageRecorder(
 
     companion object {
         const val CHANNEL = "messages_v1"
+        const val WIZZ_CHANNEL = "wizz_v1"
         private const val NOTIFICATION_ID = 100
         /** Extra de MainActivity : conversation à ouvrir (clic sur la notification). */
         const val EXTRA_PEER = "com.voipdfk.phone.extra.CHAT_PEER"
@@ -239,7 +274,16 @@ class MessageRecorder(
 
         fun createChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(
+                NotificationChannel(WIZZ_CHANNEL, context.getString(R.string.wizz), NotificationManager.IMPORTANCE_HIGH).apply {
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+                    setSound(WizzAlert.soundUri(context), WizzAlert.ATTRS)
+                    vibrationPattern = WizzAlert.PATTERN
+                    enableVibration(true)
+                }
+            )
+            manager.createNotificationChannel(
                 NotificationChannel(CHANNEL, context.getString(R.string.messages), NotificationManager.IMPORTANCE_HIGH)
                     .apply { lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE }
             )

@@ -222,6 +222,12 @@
     <string name="voice_send_failed">Échec de l\'envoi du message vocal</string>
     <string name="voice_mic_unavailable">Micro indisponible (permission refusée ou déjà utilisé)</string>
     <string name="voice_play_failed">Message vocal illisible (expiré ou hors ligne)</string>
+    <string name="wizz">Wizz</string>
+    <string name="wizz_send">Envoyer un Wizz</string>
+    <string name="wizz_sent">Tu as envoyé un Wizz !</string>
+    <string name="wizz_received">%1$s t\'a envoyé un Wizz !</string>
+    <!-- Le nom est déjà affiché devant par la notification. -->
+    <string name="wizz_notification">T\'a envoyé un Wizz !</string>
     <string name="status_sending">Envoi…</string>
     <string name="status_sent">Envoyé</string>
     <string name="status_delivered">Livré</string>

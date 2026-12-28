@@ -216,12 +216,16 @@ private fun MainTabs(
                 val all by messages.messages.collectAsStateWithLifecycle()
                 val typing by messages.typing.collectAsStateWithLifecycle()
                 val domain by messages.domain.collectAsStateWithLifecycle()
+                val wizzCooldown by messages.wizzCooldown.collectAsStateWithLifecycle()
                 val voiceUpload by messages.voiceUpload.collectAsStateWithLifecycle()
                 ConversationScreen(
                     chatTitle(peer, contacts), peer, all.filter { it.peer == peer }, chatState, messages.isSimulated,
                     typing = peer in typing,
                     domain = domain,
                     voiceUpload = voiceUpload,
+                    wizz = messages.wizz,
+                    canWizz = peer !in wizzCooldown,
+                    onWizz = { messages.sendWizz(peer) },
                     onSend = { messages.send(peer, it) },
                     onTyping = { messages.setTyping(peer, it) },
                     onSendVoice = { messages.sendVoice(peer, it) },

@@ -19,6 +19,13 @@ class OutgoingMessageTest {
         assertNull(m.getExtensionElement("x", "jabber:x:oob"))
     }
 
+    @Test fun wizzCarriesAttentionAndReadableBody() {
+        val m = XmppChatClient.chatMessage("1000@pbx.voipdfk.com", Messages.WIZZ_BODY, "id-2", wizz = true)
+        assertEquals(Messages.WIZZ_BODY, m.body)
+        assertNotNull(m.getExtensionElement("attention", "urn:xmpp:attention:0"))
+        assertNull(XmppChatClient.chatMessage("1000@pbx.voipdfk.com", Messages.WIZZ_BODY, "id-3").getExtensionElement("attention", "urn:xmpp:attention:0"))
+    }
+
     @Test fun voiceMessageAnnouncesItsLinkToOtherClients() {
         val url = "https://pbx.voipdfk.com:5281/file_share/a/voix.m4a"
         val m = XmppChatClient.chatMessage("1000@pbx.voipdfk.com", url, "id-1", oobUrl = url)

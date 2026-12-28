@@ -20,7 +20,7 @@ class DemoChatClient(private val scope: CoroutineScope) : ChatClient {
 
     override fun disconnect() { state.value = ChatState.Disconnected }
 
-    override fun send(to: String, body: String): String {
+    override fun send(to: String, body: String, wizz: Boolean): String {
         val id = UUID.randomUUID().toString()
         scope.launch {
             events.emit(ChatEvent.Status(id, MsgStatus.SENT))
@@ -28,7 +28,7 @@ class DemoChatClient(private val scope: CoroutineScope) : ChatClient {
             delay(700); events.emit(ChatEvent.Status(id, MsgStatus.READ))
             typing.value += to; delay(1500); typing.value -= to
             events.emit(ChatEvent.Received(TextMessage(UUID.randomUUID().toString(), to,
-                "SIMULATION — reçu : $body", false, System.currentTimeMillis(), MsgStatus.RECEIVED, false)))
+                if (wizz) body else "SIMULATION — reçu : $body", false, System.currentTimeMillis(), MsgStatus.RECEIVED, false, wizz)))
         }
         return id
     }

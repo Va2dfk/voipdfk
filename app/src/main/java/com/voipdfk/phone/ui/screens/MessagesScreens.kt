@@ -28,6 +28,8 @@ import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.activity.compose.BackHandler
 import android.text.format.DateUtils
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +56,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.DropdownMenu
@@ -68,6 +71,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -78,8 +82,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
@@ -159,7 +165,11 @@ fun MessagesScreen(
                         Column(Modifier.weight(1f)) {
                             Text(title.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             title.detail?.let { Text(it, color = Turquoise, style = MaterialTheme.typography.bodySmall) }
-                            Text(if (Messages.isVoice(conv.last.body, domain)) stringResource(R.string.voice_message) else conv.last.body, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            Text(when {
+                                conv.last.wizz -> wizzLabel(conv.last, title.name)
+                                Messages.isVoice(conv.last.body, domain) -> stringResource(R.string.voice_message)
+                                else -> conv.last.body
+                            }, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 color = MutedText, style = MaterialTheme.typography.bodySmall)
                         }
                         Column(horizontalAlignment = Alignment.End) {
@@ -210,6 +220,9 @@ fun ConversationScreen(
     typing: Boolean,
     domain: String,
     voiceUpload: VoiceUpload,
+    wizz: Flow<String>,
+    canWizz: Boolean,
+    onWizz: () -> Unit,
     onSend: (String) -> Unit,
     onTyping: (Boolean) -> Unit,
     onSendVoice: (File) -> Unit,
@@ -225,6 +238,15 @@ fun ConversationScreen(
     LifecycleResumeEffect(peer) {
         onVisible(true)
         onPauseOrDispose { onVisible(false) }
+    }
+    // Wizz reçu : la conversation tremble environ 1 s (rien si les animations sont coupées dans Android).
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(peer) {
+        wizz.collect { from ->
+            if (from != peer) return@collect
+            repeat(12) { shake.animateTo(if (it % 2 == 0) 10f else -10f, tween(70)) }
+            shake.animateTo(0f, tween(70))
+        }
     }
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val text = field.text
@@ -254,7 +276,7 @@ fun ConversationScreen(
     BackHandler(emojis) { emojis = false }
     var menu by remember { mutableStateOf(false) }
     var confirmBlock by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().consumeWindowInsets(WindowInsets.navigationBars).imePadding()) {
+    Column(Modifier.fillMaxSize().graphicsLayer { translationX = shake.value.dp.toPx() }.consumeWindowInsets(WindowInsets.navigationBars).imePadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.privacy_back)) }
             Column(Modifier.weight(1f)) {
@@ -282,7 +304,7 @@ fun ConversationScreen(
             reverseLayout = true,
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
         ) {
-            items(messages.asReversed(), key = { it.id }) { m -> Bubble(m, onResend, domain) }
+            items(messages.asReversed(), key = { it.id }) { m -> Bubble(m, title.name, onResend, domain) }
         }
         if (typing) Text(stringResource(R.string.typing, title.name), Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             color = Turquoise, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -328,6 +350,9 @@ fun ConversationScreen(
             )
             val connected = state == ChatState.Connected
             if (text.isBlank()) {
+                IconButton(onClick = onWizz, enabled = connected && canWizz) {
+                    Icon(Icons.Filled.Vibration, stringResource(R.string.wizz_send), tint = if (connected && canWizz) Turquoise else MutedText)
+                }
                 // Champ vide : le bouton d'envoi devient le micro (message vocal).
                 val canRecord = connected && voiceUpload != VoiceUpload.SENDING
                 IconButton(onClick = {
@@ -359,12 +384,17 @@ fun ConversationScreen(
 }
 
 @Composable
-private fun Bubble(m: TextMessage, onResend: (TextMessage) -> Unit, domain: String) {
+private fun wizzLabel(m: TextMessage, name: String) = Messages.wizzText(m,
+    if (m.outgoing) stringResource(R.string.wizz_sent) else stringResource(R.string.wizz_received, name))
+
+@Composable
+private fun Bubble(m: TextMessage, name: String, onResend: (TextMessage) -> Unit, domain: String) {
     val failed = m.status == MsgStatus.FAILED
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.outgoing) Alignment.End else Alignment.Start) {
         val shape = Modifier.widthIn(max = 320.dp)
             .background(if (m.outgoing) Turquoise.copy(alpha = 0.25f) else SurfaceBlue, RoundedCornerShape(12.dp))
-        if (Messages.isVoice(m.body, domain)) VoicePlayer(m.body, shape.padding(end = 12.dp))
+        if (m.wizz) Text(wizzLabel(m, name), shape.padding(horizontal = 12.dp, vertical = 8.dp), fontStyle = FontStyle.Italic)
+        else if (Messages.isVoice(m.body, domain)) VoicePlayer(m.body, shape.padding(end = 12.dp))
         else Text(m.body, shape.padding(horizontal = 12.dp, vertical = 8.dp))
         val status = if (m.outgoing) statusLabel(m.status) else null
         Text(

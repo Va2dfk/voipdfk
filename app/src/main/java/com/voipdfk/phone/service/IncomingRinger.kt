@@ -26,6 +26,26 @@ fun ringAction(ringerMode: Int, interruptionFilter: Int): RingAction = when {
     else -> RingAction.RING_AND_VIBRATE
 }
 
+/** [ringAction] pour l'état actuel du téléphone. */
+fun currentRingAction(context: Context): RingAction = ringAction(
+    context.getSystemService(AudioManager::class.java).ringerMode,
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
+        context.getSystemService(NotificationManager::class.java).currentInterruptionFilter
+    else NotificationManager.INTERRUPTION_FILTER_ALL,
+)
+
+/** [repeat] : index de reprise en boucle, -1 = une seule fois. Null si le téléphone ne vibre pas. */
+@Suppress("DEPRECATION")
+fun vibrate(context: Context, pattern: LongArray, repeat: Int, attrs: AudioAttributes): Vibrator? {
+    val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        context.getSystemService(VibratorManager::class.java).defaultVibrator
+    else context.getSystemService(Vibrator::class.java)
+    if (v == null || !v.hasVibrator()) return null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) v.vibrate(VibrationEffect.createWaveform(pattern, repeat), attrs)
+    else v.vibrate(pattern, repeat)
+    return v
+}
+
 /**
  * Sonnerie d'appel entrant : une app d'appel « self-managed » doit sonner elle-même (Android ne le fait pas).
  * Sonnerie choisie pour l'appelant (onglet Contacts) ou celle du téléphone, en boucle, sur le flux sonnerie, et vibration.
@@ -37,17 +57,13 @@ class IncomingRinger(private val context: Context) {
     /** [custom] : sonnerie choisie pour cet appelant ; null ou illisible → sonnerie du téléphone. */
     fun start(custom: Uri? = null) {
         if (player != null || vibrator != null) return
-        val audio = context.getSystemService(AudioManager::class.java)
-        val filter = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
-            context.getSystemService(NotificationManager::class.java).currentInterruptionFilter
-        else NotificationManager.INTERRUPTION_FILTER_ALL
-        val action = ringAction(audio.ringerMode, filter)
+        val action = currentRingAction(context)
         if (action == RingAction.RING_AND_VIBRATE) {
             player = custom?.let(::play)
                 ?: play(RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE)
                     ?: Settings.System.DEFAULT_RINGTONE_URI)
         }
-        if (action != RingAction.NONE) vibrate()
+        if (action != RingAction.NONE) vibrator = vibrate(context, PATTERN, 0, ATTRS)
     }
 
     fun stop() {
@@ -70,17 +86,6 @@ class IncomingRinger(private val context: Context) {
             Log.w(TAG, "Sonnerie impossible : ${e.javaClass.simpleName}")
             null
         }
-
-    @Suppress("DEPRECATION")
-    private fun vibrate() {
-        val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-            context.getSystemService(VibratorManager::class.java).defaultVibrator
-        else context.getSystemService(Vibrator::class.java)
-        if (v == null || !v.hasVibrator()) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) v.vibrate(VibrationEffect.createWaveform(PATTERN, 0), ATTRS)
-        else v.vibrate(PATTERN, 0)
-        vibrator = v
-    }
 
     private companion object {
         const val TAG = "IncomingRinger"

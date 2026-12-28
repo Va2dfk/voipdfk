@@ -35,7 +35,7 @@ interface ChatClient {
     fun connect(ext: String, password: String, domain: String, port: Int, lastArchiveId: String? = null)
     fun disconnect()
     /** Envoie [body] (déjà nettoyé) au poste [to] ; renvoie l'id du message (origin-id). */
-    fun send(to: String, body: String): String
+    fun send(to: String, body: String, wizz: Boolean = false): String
     /** Dépose [file] sur le serveur (XEP-0363) ; renvoie le lien de téléchargement, ou null en cas d'échec. */
     suspend fun upload(file: File, mime: String): String?
     /** Prévient [to] qu'on écrit ([composing]) ou qu'on a arrêté ; n'envoie que les changements. */

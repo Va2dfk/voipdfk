@@ -220,6 +220,11 @@
     <string name="voice_send_failed">Voice message could not be sent</string>
     <string name="voice_mic_unavailable">Microphone unavailable (permission denied or in use)</string>
     <string name="voice_play_failed">Voice message unavailable (expired or offline)</string>
+    <string name="wizz">Nudge</string>
+    <string name="wizz_send">Send a nudge</string>
+    <string name="wizz_sent">You sent a nudge!</string>
+    <string name="wizz_received">%1$s sent you a nudge!</string>
+    <string name="wizz_notification">Sent you a nudge!</string>
     <string name="status_sending">Sending…</string>
     <string name="status_sent">Sent</string>
     <string name="status_delivered">Delivered</string>

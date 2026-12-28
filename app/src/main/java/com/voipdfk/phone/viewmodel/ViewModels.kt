@@ -167,6 +167,9 @@ class MessagesViewModel(private val c: AppContainer) : ViewModel() {
     fun sendVoice(peer: String, file: java.io.File) = c.messages.sendVoice(peer, file)
     fun clearVoiceError() = c.messages.clearVoiceError()
     fun send(peer: String, text: String) = c.messages.send(peer, text)
+    val wizz = c.messages.wizz
+    val wizzCooldown = c.messages.wizzCooldown
+    fun sendWizz(peer: String) = c.messages.sendWizz(peer)
     fun setTyping(peer: String, composing: Boolean) = c.chat.sendTyping(peer, composing)
     fun resend(msg: TextMessage) = c.messages.resend(msg)
     fun setVisible(peer: String, visible: Boolean) =

@@ -32,6 +32,7 @@ import org.jivesoftware.smack.util.DNSUtil
 import org.jivesoftware.smack.util.dns.DNSResolver
 import org.jivesoftware.smack.util.rce.RemoteConnectionEndpointLookupFailure
 import org.jivesoftware.smackx.blocking.BlockingCommandManager
+import org.jivesoftware.smackx.attention.packet.AttentionExtension
 import org.jivesoftware.smackx.carbons.CarbonManager
 import org.jivesoftware.smackx.chatstates.ChatState as XmppChatState
 import org.jivesoftware.smackx.chatstates.packet.ChatStateExtension
@@ -262,15 +263,16 @@ class XmppChatClient(private val context: Context) : ChatClient {
         receiptFor = DeliveryReceipt.from(m)?.id,
         displayedFor = ChatMarkersElements.DisplayedExtension.from(m)?.id,
         isError = m.type == Message.Type.error, time = time,
+        attention = m.extensions.any { it.namespace == AttentionExtension.NAMESPACE },
     )
 
-    override fun send(to: String, body: String): String {
+    override fun send(to: String, body: String, wizz: Boolean): String {
         val id = UUID.randomUUID().toString()
         val c = conn ?: return id.also { failLater(it) }
         io.launch {
             composingTo -= to // le message lui-même met fin à « écrit » chez l'autre
             try {
-                val m = chatMessage(Messages.jidOf(to, domain), body, id, oobUrl = body.takeIf { Messages.isVoice(it, domain) })
+                val m = chatMessage(Messages.jidOf(to, domain), body, id, oobUrl = body.takeIf { Messages.isVoice(it, domain) }, wizz = wizz)
                 if (c.isSmEnabled) c.addStanzaIdAcknowledgedListener(id) { events.tryEmit(ChatEvent.Status(id, MsgStatus.SENT)) }
                 c.sendStanza(m)
                 if (!c.isSmEnabled) events.tryEmit(ChatEvent.Status(id, MsgStatus.SENT))
@@ -405,12 +407,13 @@ class XmppChatClient(private val context: Context) : ChatClient {
             m.extensions.firstOrNull { it.namespace == ChatStateExtension.NAMESPACE }?.elementName
 
         /** Message 1:1 : id de stanza = origin-id = id renvoyé par send(), marquable, accusé demandé. */
-        internal fun chatMessage(toJid: String, body: String, id: String, oobUrl: String? = null): Message {
+        internal fun chatMessage(toJid: String, body: String, id: String, oobUrl: String? = null, wizz: Boolean = false): Message {
             val builder = StanzaBuilder.buildMessage(id)
                 .to(JidCreate.entityBareFrom(toJid)).ofType(Message.Type.chat).setBody(body)
                 .addExtension(OriginIdElement(id)).addExtension(ChatMarkersElements.MarkableExtension.INSTANCE)
             // XEP-0066 : les autres applications (Gajim, Conversations) affichent le fichier.
             if (oobUrl != null) builder.addExtension(StandardExtensionElement.builder("x", "jabber:x:oob").addElement("url", oobUrl).build())
+            if (wizz) builder.addExtension(AttentionExtension())
             DeliveryReceiptRequest.addTo(builder)
             return builder.build()
         }
