@@ -45,6 +45,22 @@ Vérifier la signature : `jarsigner -verify app/build/outputs/bundle/play/app-pl
 
 ## Notes de version (« Quoi de neuf », 500 caractères max par langue)
 
+### 0.3.16
+
+Code 27 = Alpha (avec Android Auto) ; code 26 = public, sans Android Auto (branche `release/0.3.16-play`). Mêmes notes pour les deux ; elles reprennent le correctif de la 0.3.15, au cas où la 24 n'aurait pas été publiée.
+
+`<fr-CA>`
+Nouveau : le Wizz ! Dans une conversation, un bouton fait trembler et vibrer le téléphone de votre contact, comme dans le bon vieux temps (un Wizz par 10 secondes).
+Si l'application n'est pas à l'écran, le Wizz arrive en notification avec son propre son.
+Correctif : après une coupure de réseau, la messagerie se reconnecte toute seule.
+`</fr-CA>`
+
+`<en-US>`
+New: nudges! In a conversation, a button shakes and vibrates your contact's phone, just like the good old days (one nudge every 10 seconds).
+If the app is not on screen, the nudge arrives as a notification with its own sound.
+Fix: after a network drop, messaging reconnects on its own.
+`</en-US>`
+
 ### 0.3.15
 
 Code 25 = Alpha (avec Android Auto) ; code 24 = public, sans Android Auto (branche `release/0.3.15-play`). Mêmes notes pour les deux.
