@@ -18,7 +18,7 @@ android {
         minSdk = 24
         targetSdk = 37
         // Incrémenter versionCode à chaque APK publié : c'est lui que compare la vérification de mise à jour.
-        versionCode = 27
+        versionCode = 26
         versionName = "0.3.16"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
